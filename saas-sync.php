@@ -27,10 +27,10 @@ function hm_external(PDO $db,int $tenant,int $connector,string $type,string $ext
 function hm_order(PDO $db,int $tenant,int $connector,array $o,?int $contactId): void {
  $oid=(string)($o['id']??$o['orderid']??'');if($oid==='')return;$email=strtolower(trim((string)($o['email']??'')));
  $amount=is_numeric($o['amount']??$o['total']??null)?(float)($o['amount']??$o['total']):null;
- $currency=substr((string)($o['currency']??''),0,3)?:null;$ordered=$o['date']??$o['datecreated']??null;
- $campaign=null;if($contactId){$q=$db->prepare("SELECT campaign_id FROM campaign_recipients WHERE tenant_id=? AND contact_id=? AND status='sent' ORDER BY sent_at DESC LIMIT 1");$q->execute([$tenant,$contactId]);$campaign=$q->fetchColumn()?:null;}
+ $currency=substr((string)($o['currency']??''),0,3)?:null;
+ $orderedRaw=$o['date']??$o['datecreated']??null;$orderedAt=$orderedRaw&&strtotime((string)$orderedRaw)?date('Y-m-d H:i:s',strtotime((string)$orderedRaw)):date('Y-m-d H:i:s');$campaign=null;if($contactId){$q=$db->prepare("SELECT campaign_id FROM campaign_recipients WHERE tenant_id=? AND contact_id=? AND status='sent' AND sent_at<=? AND sent_at>=DATE_SUB(?,INTERVAL 30 DAY) ORDER BY sent_at DESC LIMIT 1");$q->execute([$tenant,$contactId,$orderedAt,$orderedAt]);$campaign=$q->fetchColumn()?:null;}
  $q=$db->prepare("INSERT INTO purchase_events(tenant_id,connector_id,campaign_id,contact_id,external_order_id,customer_email,amount,currency,event_status,attribution_method,ordered_at) VALUES(?,?,?,?,?,?,?,?, 'matched','email_time_match',?) ON DUPLICATE KEY UPDATE contact_id=VALUES(contact_id),customer_email=VALUES(customer_email),amount=VALUES(amount),currency=VALUES(currency),ordered_at=VALUES(ordered_at)");
- $q->execute([$tenant,$connector,$campaign,$contactId,$oid,$email?:null,$amount,$currency,$ordered&&strtotime((string)$ordered)?date('Y-m-d H:i:s',strtotime((string)$ordered)):null]);
+ $q->execute([$tenant,$connector,$campaign,$contactId,$oid,$email?:null,$amount,$currency,$orderedAt]);
 }
 function hm_sync_connector(PDO $db,array $c): array {
  $tenant=(int)$c['tenant_id'];$id=(int)$c['id'];$auth=json_decode(hm_decrypt($c['credentials_enc']??''),true,512,JSON_THROW_ON_ERROR);
