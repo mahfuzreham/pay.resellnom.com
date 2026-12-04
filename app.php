@@ -15,13 +15,14 @@ function hm_tenant_id(): int {return (int)($_SESSION['tenant_id']??0);}
 function hm_assert_tenant_row(string $table,int $id): void {global $db;$allowed=['contacts','brands','campaigns'];if(!in_array($table,$allowed,true)||$id<1)throw new RuntimeException('Invalid related record.');$q=$db->prepare('SELECT id FROM '.$table.' WHERE id=? AND tenant_id=?');$q->execute([$id,hm_tenant_id()]);if(!$q->fetchColumn())throw new RuntimeException('Selected record does not belong to this workspace.');}
 function require_login(){
  if(!logged_in()){header('Location: index.php?p=login');exit;}
+ global $db;
  if(empty($_SESSION['tenant_id'])){
-  global $db;
-  $q=$db->prepare("SELECT tu.tenant_id,t.status FROM tenant_users tu JOIN tenants t ON t.id=tu.tenant_id WHERE tu.user_id=? AND t.status IN ('trial','active') ORDER BY tu.tenant_id LIMIT 1");
-  $q->execute([$_SESSION['user_id']]);$row=$q->fetch();
-  if(!$row){http_response_code(403);exit('No active workspace is assigned to this account. Contact the platform administrator.');}
-  $_SESSION['tenant_id']=(int)$row['tenant_id'];
+  $q=$db->prepare("SELECT tu.tenant_id FROM tenant_users tu JOIN tenants t ON t.id=tu.tenant_id WHERE tu.user_id=? AND t.status IN ('trial','active') ORDER BY tu.tenant_id LIMIT 1");
+  $q->execute([$_SESSION['user_id']]);$_SESSION['tenant_id']=(int)$q->fetchColumn();
  }
+ $q=$db->prepare("SELECT 1 FROM tenant_users tu JOIN tenants t ON t.id=tu.tenant_id WHERE tu.user_id=? AND tu.tenant_id=? AND t.status IN ('trial','active') LIMIT 1");
+ $q->execute([$_SESSION['user_id'],hm_tenant_id()]);
+ if(!$q->fetchColumn()){unset($_SESSION['tenant_id']);http_response_code(403);exit('No active workspace is assigned to this account. Contact the platform administrator.');}
 }
 function get_setting($key,$default=''){global $db;$q=$db->prepare('SELECT setting_value FROM settings WHERE setting_key=?');$q->execute([$key]);$v=$q->fetchColumn();return $v===false?$default:$v;}
 function set_setting($key,$value){global $db;$q=$db->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');$q->execute([$key,$value]);}
