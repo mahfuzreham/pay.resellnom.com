@@ -34,7 +34,7 @@ function add_tracking_links(string $body,array $recipient,int $campaignId,int $t
  },$body);
 }
 foreach($rows as $r){try{
- $useCredit=false;if($channel==='email'&&$monthlySent>=$includedEmails){if($creditBalance<1)throw new Exception('Monthly email allowance exhausted. Add prepaid credits to continue.');$useCredit=true;}
+ $useCredit=false;if($channel==='email'&&$monthlySent>=$includedEmails){if(($plan['billing_mode']??'both')==='monthly')throw new Exception('Monthly email allowance exhausted for this plan.');if($creditBalance<1)throw new Exception('Email allowance exhausted. Add prepaid credits to continue.');$useCredit=true;}
  $message=add_tracking_links($r['body'],$r,$campaignId,$tenant);
  if($channel==='email'){$GLOBALS['active_unsub']=$r['unsubscribe_token'];$base=rtrim(get_setting('site_url'),'/');if(!$base)throw new Exception('Set the public HostMarketer URL in SaaS Settings first.');$url=$base.'/unsubscribe.php?t='.urlencode($r['unsubscribe_token']);$message=str_replace(['{{name}}','{{email}}'],[e($r['first_name']),e($r['email'])],$message).'<hr><p style="font-size:12px">You received this email because you subscribed to updates. <a href="'.e($url).'">Unsubscribe</a>.</p>';smtp_send($r['email'],$r['first_name'],$r['subject'],$message);}
  else{$to=trim($r['phone']);if(!$to)throw new Exception('Contact has no phone number.');$message=str_replace(['{{name}}','{{email}}'],[$r['first_name'],$r['email']],strip_tags($message));api_send_message($channel,$to,$message);}
