@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli' || !in_array('--confirm', $argv ?? [], true)) {
     exit("CLI only. Run: php saas-migrate.php --confirm\n");
 }
 function hm_table_exists(PDO $db, string $table): bool {
-    $q=$db->prepare("SHOW TABLES LIKE ?");
+    $q=$db->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?");
     $q->execute([$table]);
     return (bool)$q->fetchColumn();
 }
