@@ -49,7 +49,7 @@ jobs:
             next="v${major}.${minor}.$((patch + 1))"
 
             next_version="${next#v}"
-            sed -E -i "s/(HM_APP_VERSION', ')[^']+(');/\\1${next_version}\\2/" version.php
+            sed -E -i "s/(HM_APP_VERSION', ')[^']+('\);)/\1\${next_version}\2/" version.php
             grep -q "define('HM_APP_VERSION', '${next_version}');" version.php
 
             git config user.name "github-actions[bot]"
