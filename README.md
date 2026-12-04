@@ -70,12 +70,17 @@ The hook forwards checkout order details and the click token to `purchase-webhoo
 
 - Plans support monthly subscription, credits, or both.
 - The daily invoice worker generates monthly invoices when a paid plan's trial/period ends.
-- Usage is recorded in a tenant ledger by the sending worker.
+- Usage is recorded in a tenant ledger by the sending worker. The email worker enforces the included monthly allowance and then consumes prepaid email credits.
 - Add daily cPanel cron:
   ```bash
   /usr/local/bin/php /home/CPANEL_USER/public_html/saas-billing.php --token=WORKER_TOKEN
   ```
-- Payment gateway checkout, verified payment callbacks, automatic invoice settlement and customer credit top-up checkout are **not implemented yet**. Generated invoices are records only until a payment provider and settlement workflow are connected. Do not mark an invoice paid without verified payment.
+  Operator-only verified payment commands:
+  ```bash
+  /usr/local/bin/php /home/CPANEL_USER/public_html/saas-invoice-paid.php --token=WORKER_TOKEN --tenant=TENANT_ID --invoice=INVOICE_NUMBER --reference=VERIFIED_PAYMENT_REFERENCE
+  /usr/local/bin/php /home/CPANEL_USER/public_html/saas-credit.php --token=WORKER_TOKEN --tenant=TENANT_ID --credits=1000 --reference=VERIFIED_PAYMENT_REFERENCE
+  ```
+- Payment gateway checkout and provider callbacks are **not implemented yet**. After verifying a payment externally, the platform operator can settle an invoice with `saas-invoice-paid.php` or grant credits with `saas-credit.php` from CLI. Never run these commands before verifying payment. Customer self-issued credits are disabled.
 
 ## Important rollout limits
 
