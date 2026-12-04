@@ -54,3 +54,35 @@ https://resellnom.com/pay
 
 ## License
 MIT.
+
+
+## SaaS foundation (development branch)
+
+The `saas-foundation` branch starts the multi-tenant conversion. This is a staged foundation, not yet a production-ready public SaaS release.
+
+### Current foundation
+- Tenant and tenant-member tables, with the existing installation migrated into one legacy tenant
+- Starter, Growth and Agency plan records plus monthly/credits/both billing mode fields and a usage ledger
+- Per-tenant SMTP and SMS/WhatsApp configuration storage
+- WHMCS API, WHMCS read-only MySQL and generic connector records
+- Sync run history and external client/service/product/order/invoice/transaction records
+- Campaign click and purchase event schema supporting hybrid attribution
+- Tenant ownership mapping for existing administrator accounts
+
+### Migration (development only)
+1. Back up the database and application files.
+2. Deploy this branch to a staging copy, not the production document root.
+3. Confirm PHP CLI and database access.
+4. Run: `php saas-migrate.php --confirm`
+5. Verify the new `tenants`, `tenant_users`, connector and attribution tables and confirm legacy rows received the same tenant ID.
+
+The migration is additive and uses a database advisory lock. It does **not** turn on public signup or guarantee application-wide tenant isolation. Keep SaaS signup disabled until every data query, background worker, import, unsubscribe endpoint, report and file path is tenant-scoped and security-tested.
+
+### Connector and attribution design
+- Preferred WHMCS connection: scoped API credentials / API role with only the read permissions required by the sync. Official docs: https://developers.whmcs.com/api and https://docs.whmcs.com/9-1/system/authentication/api-credentials/
+- Alternative: a dedicated read-only MySQL user restricted to the WHMCS database and the HostMarketer server IP. Never use the WHMCS root account.
+- Both connectors are supported as configuration choices; the sync engine and provider-specific mapping still need implementation.
+- Schedule each connector for a 10-day sync interval. Sync must be idempotent and must never change marketing consent based on billing-system records.
+- Hybrid attribution stores tracked clicks and matched order events separately. A click/order token or WHMCS order metadata can support attributed conversion; email-and-time matching alone is only a matched purchase, not proof that the campaign caused it.
+- Monthly plan charges and usage credits are represented separately so the billing layer can support either or both. Payment gateway checkout, invoices, webhook verification and customer-facing billing UI are not implemented in this foundation commit.
+- SMTP/provider secrets are intended to be encrypted at rest before any tenant-facing settings UI is enabled. Do not store plaintext credentials in these new fields.
