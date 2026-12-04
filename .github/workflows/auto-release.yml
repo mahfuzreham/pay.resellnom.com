@@ -3,6 +3,8 @@ name: Publish versioned release
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/auto-release.yml'
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Create the next semantic-version release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,6 +35,7 @@ jobs:
 
           if [[ -z "$latest" ]]; then
             next="v1.0.0"
+            target="$TARGET_SHA"
           else
             version="${latest#v}"
             if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
@@ -38,7 +46,18 @@ jobs:
             minor="${BASH_REMATCH[2]}"
             patch="${BASH_REMATCH[3]}"
             next="v${major}.${minor}.$((patch + 1))"
+
+            next_version="${next#v}"
+            sed -E -i "s/(HM_APP_VERSION', ')[^']+(');/\\1${next_version}\\2/" version.php
+            grep -q "define('HM_APP_VERSION', '${next_version}');" version.php
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add version.php
+            git commit -m "chore(release): ${next}"
+            git push origin HEAD:main
+            target="$(git rev-parse HEAD)"
           fi
 
-          echo "Publishing $next for $TARGET_SHA"
-          gh release create "$next"             --repo "$GH_REPO"             --target "$TARGET_SHA"             --title "HostMarketer $next"             --generate-notes
+          echo "Publishing $next for $target"
+          gh release create "$next"             --repo "$GH_REPO"             --target "$target"             --title "HostMarketer $next"             --generate-notes
