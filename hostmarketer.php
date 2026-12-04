@@ -1,8 +1,6 @@
 <?php
 require __DIR__.'/app.php';
 require_login();
-$db->exec("CREATE TABLE IF NOT EXISTS hosting_services(id BIGINT AUTO_INCREMENT PRIMARY KEY,contact_id BIGINT NOT NULL,brand_id INT NULL,service_type VARCHAR(80) NOT NULL,domain VARCHAR(190) DEFAULT '',status VARCHAR(30) DEFAULT 'active',next_due DATE NULL,amount DECIMAL(12,2) NULL,currency VARCHAR(8) DEFAULT 'BDT',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX(next_due),FOREIGN KEY(contact_id) REFERENCES contacts(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$db->exec("CREATE TABLE IF NOT EXISTS channel_settings(channel VARCHAR(20) PRIMARY KEY,api_url TEXT,api_token TEXT,sender VARCHAR(190),enabled TINYINT(1) DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $db->exec("CREATE TABLE IF NOT EXISTS social_posts(id BIGINT AUTO_INCREMENT PRIMARY KEY,brand_id INT NULL,platform VARCHAR(30) NOT NULL,content MEDIUMTEXT NOT NULL,publish_at DATETIME NULL,status VARCHAR(20) DEFAULT 'draft',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $cc=$db->query("SHOW COLUMNS FROM campaigns")->fetchAll(PDO::FETCH_COLUMN);
 if(!in_array('channel',$cc))$db->exec("ALTER TABLE campaigns ADD channel VARCHAR(20) NOT NULL DEFAULT 'email'");
