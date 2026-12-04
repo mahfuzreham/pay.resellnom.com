@@ -28,6 +28,23 @@ $lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_migration',30)")->fetchColu
 if((int)$lock!==1) exit("Could not acquire migration lock.\n");
 try {
     foreach(['database/saas_foundation.sql','database/platform_schema.sql'] as $schemaFile){$ddl=file_get_contents(__DIR__.'/'.$schemaFile);foreach(array_filter(array_map('trim',explode(';',$ddl))) as $statement)$db->exec($statement);}
+    // Fail clearly if any required platform table was not created by the schema files.
+    $requiredPlatformTables = [
+        'platform_admins',
+        'platform_payment_gateways',
+        'platform_payment_attempts',
+        'platform_payment_events',
+        'platform_security_events',
+        'platform_rate_limits',
+        'platform_audit_log',
+    ];
+    foreach ($requiredPlatformTables as $table) {
+        if (!hm_table_exists($db, $table)) {
+            throw new RuntimeException(
+                "Required platform table '{$table}' is missing after schema import. Check database/platform_schema.sql and database permissions."
+            );
+        }
+    }
     $user=$db->query("SELECT id,name,email FROM users ORDER BY id LIMIT 1")->fetch();
     if(!$user) throw new RuntimeException('No administrator exists. Complete the original installation first.');
     $db->prepare('INSERT IGNORE INTO platform_admins(user_id) VALUES(?)')->execute([$user['id']]);
