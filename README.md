@@ -40,7 +40,7 @@ Open **SaaS Settings → Connectors**:
 - **WHMCS API:** use an HTTPS `includes/api.php` endpoint, API identifier and API secret. Create a WHMCS API role with only the required read permissions.
 - **WHMCS read-only MySQL:** use a dedicated MySQL user with SELECT-only privileges on the WHMCS database. Restrict remote access to the HostMarketer server IP. Never use the WHMCS root account.
 
-Both connector types can be configured. Sync runs are idempotent, store external record IDs and schedule the next sync 10 days later. The first implementation reads clients, hosting products/services and orders. It does not change marketing consent.
+Configure both connector types as selected: the API connector imports clients and orders; the read-only MySQL connector imports clients, hosting services and orders in bulk. Sync runs are idempotent, store external record IDs and schedule the next sync 10 days later. It does not change marketing consent.
 
 Add a daily cPanel cron job:
 ```bash
