@@ -11,15 +11,15 @@ $order=trim((string)($data['external_order_id']??''));$email=strtolower(trim((st
 if($email!==''&&!filter_var($email,FILTER_VALIDATE_EMAIL))hm_json_error(422,'Invalid email');
 $tenant=(int)$key['tenant_id'];$connector=$key['connector_id']?(int)$key['connector_id']:null;
 $contact=null;if($email!==''){$q=$db->prepare('SELECT id FROM contacts WHERE tenant_id=? AND email=?');$q->execute([$tenant,$email]);$contact=$q->fetchColumn()?:null;}
+$ordered=isset($data['ordered_at'])&&strtotime((string)$data['ordered_at'])?date('Y-m-d H:i:s',strtotime((string)$data['ordered_at'])):date('Y-m-d H:i:s');
 $token=trim((string)($data['tracking_token']??''));$click=null;$campaign=null;$method='email_time_match';$status='matched';
 if($token!==''&&preg_match('/^[a-f0-9]{64}$/',$token)){
  $q=$db->prepare('SELECT id,campaign_id,contact_id FROM campaign_tracking_clicks WHERE tenant_id=? AND tracking_token=?');$q->execute([$tenant,$token]);$click=$q->fetch();
  if($click){$campaign=(int)$click['campaign_id'];$contact=$contact?:$click['contact_id'];$method='tracking_click';$status='attributed';}
 }
 if(!$click&&!empty($data['campaign_id'])){$cid=(int)$data['campaign_id'];$q=$db->prepare("SELECT id FROM campaigns WHERE id=? AND tenant_id=?");$q->execute([$cid,$tenant]);if($q->fetchColumn()){$campaign=$cid;$method='order_metadata';$status='attributed';}}
-if(!$campaign&&$contact){$q=$db->prepare("SELECT campaign_id FROM campaign_recipients WHERE tenant_id=? AND contact_id=? AND status='sent' AND sent_at>=DATE_SUB(NOW(),INTERVAL 30 DAY) ORDER BY sent_at DESC LIMIT 1");$q->execute([$tenant,$contact]);$campaign=$q->fetchColumn()?:null;}
+if(!$campaign&&$contact){$q=$db->prepare("SELECT campaign_id FROM campaign_recipients WHERE tenant_id=? AND contact_id=? AND status='sent' AND sent_at<=? AND sent_at>=DATE_SUB(?,INTERVAL 30 DAY) ORDER BY sent_at DESC LIMIT 1");$q->execute([$tenant,$contact,$ordered,$ordered]);$campaign=$q->fetchColumn()?:null;}
 $amount=is_numeric($data['amount']??null)?(float)$data['amount']:null;$currency=strtoupper(substr(trim((string)($data['currency']??'')),0,3))?:null;
-$ordered=isset($data['ordered_at'])&&strtotime((string)$data['ordered_at'])?date('Y-m-d H:i:s',strtotime((string)$data['ordered_at'])):date('Y-m-d H:i:s');
 try{
  $db->beginTransaction();
  $q=$db->prepare("INSERT INTO purchase_events(tenant_id,connector_id,campaign_id,contact_id,external_order_id,customer_email,amount,currency,event_status,attribution_method,click_id,ordered_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE campaign_id=VALUES(campaign_id),contact_id=VALUES(contact_id),customer_email=VALUES(customer_email),amount=VALUES(amount),currency=VALUES(currency),event_status=VALUES(event_status),attribution_method=VALUES(attribution_method),click_id=VALUES(click_id),ordered_at=VALUES(ordered_at)");
