@@ -16,7 +16,7 @@ function hm_client(PDO $db,int $tenant,int $connector,array $r): ?int {
  $email=strtolower(trim((string)($r['email']??'')));if(!filter_var($email,FILTER_VALIDATE_EMAIL))return null;
  $q=$db->prepare('SELECT id FROM contacts WHERE tenant_id=? AND email=?');$q->execute([$tenant,$email]);$id=$q->fetchColumn();
  if($id){$q=$db->prepare("UPDATE contacts SET first_name=IF(?='',first_name,?),last_name=IF(?='',last_name,?),company=IF(?='',company,?),phone=IF(?='',phone,?) WHERE id=? AND tenant_id=?");$first=trim((string)($r['firstname']??$r['first_name']??''));$last=trim((string)($r['lastname']??$r['last_name']??''));$company=trim((string)($r['companyname']??$r['company']??''));$phone=trim((string)($r['phonenumber']??$r['phone']??''));$q->execute([$first,$first,$last,$last,$company,$company,$phone,$phone,$id,$tenant]);return (int)$id;}
- $token=hash_hmac('sha256',$tenant.'|'.$email,require __DIR__.'/storage/config.php')['secret'];
+ $cfg=require __DIR__.'/storage/config.php';$token=hash_hmac('sha256',$tenant.'|'.$email,$cfg['secret']);
  $q=$db->prepare("INSERT INTO contacts(email,first_name,last_name,company,phone,country,unsubscribe_token,tenant_id) VALUES(?,?,?,?,?,?,?,?)");
  $q->execute([$email,trim((string)($r['firstname']??$r['first_name']??'')),trim((string)($r['lastname']??$r['last_name']??'')),trim((string)($r['companyname']??$r['company']??'')),trim((string)($r['phonenumber']??$r['phone']??'')),trim((string)($r['country']??'')),$token,$tenant]);return (int)$db->lastInsertId();
 }
