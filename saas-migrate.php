@@ -50,6 +50,8 @@ try {
     }
     if(hm_index_exists($db,'contacts','email')) $db->exec("ALTER TABLE contacts DROP INDEX email");
     if(!hm_index_exists($db,'contacts','uq_contacts_tenant_email')) $db->exec("ALTER TABLE contacts ADD UNIQUE KEY uq_contacts_tenant_email(tenant_id,email)");
+    $flag=$db->prepare("SELECT setting_value FROM settings WHERE setting_key='saas_unsubscribe_tokens_v1'");$flag->execute();
+    if($flag->fetchColumn()===false){$cfg=require __DIR__.'/storage/config.php';$rows=$db->query('SELECT id,email,tenant_id FROM contacts')->fetchAll();$up=$db->prepare('UPDATE contacts SET unsubscribe_token=? WHERE id=?');foreach($rows as $row)$up->execute([hash_hmac('sha256',(int)$row['tenant_id'].'|'.strtolower($row['email']),$cfg['secret']),$row['id']]);$db->prepare("INSERT INTO settings(setting_key,setting_value) VALUES('saas_unsubscribe_tokens_v1','1')")->execute();}
     if(hm_table_exists($db,'hosting_services')){
         if(!hm_column_exists($db,'hosting_services','external_id')) $db->exec("ALTER TABLE hosting_services ADD external_id VARCHAR(190) NULL");
         if(!hm_column_exists($db,'hosting_services','connector_id')) $db->exec("ALTER TABLE hosting_services ADD connector_id BIGINT UNSIGNED NULL");
