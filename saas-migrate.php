@@ -50,6 +50,11 @@ try {
     }
     if(hm_index_exists($db,'contacts','email')) $db->exec("ALTER TABLE contacts DROP INDEX email");
     if(!hm_index_exists($db,'contacts','uq_contacts_tenant_email')) $db->exec("ALTER TABLE contacts ADD UNIQUE KEY uq_contacts_tenant_email(tenant_id,email)");
+    if(hm_table_exists($db,'hosting_services')){
+        if(!hm_column_exists($db,'hosting_services','external_id')) $db->exec("ALTER TABLE hosting_services ADD external_id VARCHAR(190) NULL");
+        if(!hm_column_exists($db,'hosting_services','connector_id')) $db->exec("ALTER TABLE hosting_services ADD connector_id BIGINT UNSIGNED NULL");
+        if(!hm_index_exists($db,'hosting_services','uq_hosting_external')) $db->exec("ALTER TABLE hosting_services ADD UNIQUE KEY uq_hosting_external(tenant_id,connector_id,external_id)");
+    }
     if(!hm_column_exists($db,'campaigns','tracking_enabled')) $db->exec("ALTER TABLE campaigns ADD tracking_enabled TINYINT(1) NOT NULL DEFAULT 1");
     if(!hm_column_exists($db,'campaigns','tracking_window_days')) $db->exec("ALTER TABLE campaigns ADD tracking_window_days SMALLINT UNSIGNED NOT NULL DEFAULT 30");
     $db->exec("INSERT IGNORE INTO billing_plans(code,name,monthly_price,currency,included_contacts,included_emails,max_users) VALUES ('starter','Starter',0,'USD',1000,1000,1),('growth','Growth',29,'USD',10000,25000,5),('agency','Agency',99,'USD',50000,150000,20)");
