@@ -21,6 +21,8 @@ function hm_client(PDO $db,int $tenant,int $connector,array $r): ?int {
  $q->execute([$email,trim((string)($r['firstname']??$r['first_name']??'')),trim((string)($r['lastname']??$r['last_name']??'')),trim((string)($r['companyname']??$r['company']??'')),trim((string)($r['phonenumber']??$r['phone']??'')),trim((string)($r['country']??'')),$token,$tenant]);return (int)$db->lastInsertId();
 }
 function hm_external(PDO $db,int $tenant,int $connector,string $type,string $externalId,?int $contactId,?string $email,array $payload): bool {
+ $allow=['client'=>['id','email','firstname','lastname','companyname','phonenumber','country'],'service'=>['id','hostingid','userid','packageid','domain','username','domainstatus','status','nextduedate','amount','currency','billingcycle'],'order'=>['id','orderid','userid','email','date','datecreated','status','amount','total','currency']];
+ if(isset($allow[$type]))$payload=array_intersect_key($payload,array_flip($allow[$type]));
  $q=$db->prepare('INSERT INTO external_records(tenant_id,connector_id,record_type,external_id,contact_id,email,payload_json,synced_at) VALUES(?,?,?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE contact_id=VALUES(contact_id),email=VALUES(email),payload_json=VALUES(payload_json),synced_at=NOW()');
  $q->execute([$tenant,$connector,$type,$externalId,$contactId,$email,json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE)]);return $q->rowCount()>0;
 }
