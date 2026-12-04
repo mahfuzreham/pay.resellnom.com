@@ -17,13 +17,99 @@ PHP 8.1+ / MySQL application for hosting providers, WHMCS resellers and agencies
 
 Do not run `install.php` on an existing database. Do not deploy to production until staging migration and sending tests pass.
 
-## Fresh installation
+## Fresh installation (cPanel)
 
-1. Create a MySQL database/user in cPanel.
-2. Upload the repository and visit `/install.php` to create the first platform administrator.
-3. Before first login, run `saas-migrate.php --confirm` from CLI to create the first legacy workspace and SaaS tables.
-4. Sign in, configure the legacy workspace, and use `/signup.php` for new customer workspaces.
-5. Remove or block `install.php` after installation. Protect `storage/config.php` and keep its secret stable; it encrypts connector and SMTP credentials.
+Use this procedure only for a **new, empty database**. If HostMarketer is already installed, do not open `install.php`; follow [Deployment: existing installation](#deployment-existing-installation) instead.
+
+### Requirements
+
+- cPanel account with a domain/subdomain document root for HostMarketer.
+- PHP 8.1 or newer (PHP 8.3 recommended) with PDO MySQL, OpenSSL, cURL and mbstring enabled.
+- MySQL/MariaDB with InnoDB and JSON column support.
+- cPanel Terminal or SSH access for the CLI migration.
+- HTTPS enabled for the domain. With Cloudflare, use SSL/TLS **Full (strict)**.
+
+### Step 1 — Create the database
+
+1. Sign in to cPanel and open **MySQL® Database Wizard** (or **Manage My Databases**).
+2. Create a new database, for example `hostmarketer`. cPanel usually adds your account prefix to the actual database name.
+3. Create a dedicated database user and a strong, unique password.
+4. Assign that user to the new database with **ALL PRIVILEGES**.
+5. Keep the exact database name, username and password ready for the installer. Do not put them in GitHub, screenshots or support messages.
+
+For a typical cPanel setup, the database host is `localhost`; use the database host supplied by your provider if it differs.
+
+### Step 2 — Upload the application
+
+1. Point the domain's document root to the intended application directory, for example `/home/CPANEL_USER/public_html`.
+2. Upload the contents of the repository's release ZIP to that directory, or clone the repository into a directory outside the public web root and deploy its application files into the document root.
+3. Keep the repository's root `.htaccess` file and the `database/`, `assets/` and application PHP files.
+4. Do not upload local development secrets or overwrite an existing installation's `storage/config.php`.
+5. In cPanel **MultiPHP Manager**, select PHP 8.1+ for the domain. In Terminal, check the CLI version and available PHP binary:
+   ```bash
+   php -v
+   command -v php
+   php -m | grep -Ei 'PDO|pdo_mysql|openssl|curl|mbstring'
+   ```
+   The CLI must use a compatible PHP version and include `pdo_mysql`.
+
+### Step 3 — Run the web installer
+
+1. Open `https://YOUR-DOMAIN/install.php` in your browser.
+2. Enter the database host, full cPanel-prefixed database name, full database username and database password.
+3. Enter the first administrator's name and email address.
+4. Set a unique administrator password of at least **12 characters**.
+5. Submit **Install**. The installer creates the base database tables, creates the first administrator and writes the protected `storage/config.php` file containing the database connection and encryption secret.
+6. A successful installation redirects to the login page. Do not share the database password or contents of `storage/config.php`.
+
+If the installer reports an error, stop and correct the database details, privileges or PHP/database configuration before trying again. Do not repeatedly submit against a partially initialized database without checking its state.
+
+### Step 4 — Run the SaaS migration from cPanel Terminal
+
+The web installer creates the original application tables and first administrator. The SaaS migration creates the tenant, billing, platform-admin, payment and security tables and seeds the first administrator as the platform Super Admin.
+
+1. Open **cPanel → Terminal** or connect over SSH.
+2. Change to the application directory. Replace `CPANEL_USER` with your cPanel account username:
+   ```bash
+   cd /home/CPANEL_USER/public_html
+   ```
+3. Confirm the CLI PHP version. Use the same PHP 8.1+ version selected for the domain. If your host provides a version-specific PHP binary, use that binary instead of `php`.
+4. Run the migration once:
+   ```bash
+   php saas-migrate.php --confirm
+   ```
+5. A successful run prints the SaaS foundation completion message, the legacy workspace tenant ID and `Migration complete.`
+
+The migration is CLI-only and checks that the required platform/security tables exist. If it fails, stop, save the error text privately, inspect the database state and resolve the cause before retrying. Do not run this command from a browser.
+
+### Step 5 — Secure the installation and sign in
+
+1. Remove the public installer after successful setup:
+   ```bash
+   cd /home/CPANEL_USER/public_html
+   rm -f install.php
+   ```
+2. Confirm `storage/config.php` exists and is protected. The installer sets restrictive file permissions; keep the `storage/` directory non-public and not world-writable.
+3. Keep the root `.htaccess` enabled and verify the site loads over HTTPS.
+4. Sign in with the administrator email and password created in Step 3.
+5. Open `/platform-admin.php` and confirm the account is the platform Super Admin.
+6. Open `/saas.php` and configure the workspace's public portal URL and SMTP settings.
+7. Create a separate test workspace and test account before inviting customers. Verify that one workspace cannot access another workspace's contacts, campaigns or reports.
+
+### Step 6 — Configure workers and integrations
+
+After login, configure only the channels and integrations you intend to use. Add the cPanel cron jobs described in [WHMCS synchronization](#whmcs-synchronization-both-connector-types), [Campaign worker](#campaign-worker) and [Subscription invoices and usage credits](#subscription-invoices-and-usage-credits). Replace the worker token locally with the secret from the protected `storage/config.php`; never publish it.
+
+Configure payment credentials only in **Platform Admin → Gateways** and test each enabled gateway in sandbox before enabling live payments. Keep public signup restricted until the production security gates in [Deployment readiness and rollout gates](#deployment-readiness-and-rollout-gates) are satisfied.
+
+### Important
+
+- **Never run `install.php` on an existing installation or existing production database.** It is only for a fresh installation.
+- Back up both files and the database before future updates or migrations.
+- Preserve `storage/config.php` and its encryption secret across deployments and restores. Replacing it can make saved gateway and connector credentials unreadable.
+- Remove `install.php` after installation. The installer also refuses to run once `storage/config.php` exists, but the file should still be removed from the public web root.
+- Do not expose unrestricted public signup or live payment processing until the production go-live gates have been completed.
+
 
 ## Tenant and channel setup
 
