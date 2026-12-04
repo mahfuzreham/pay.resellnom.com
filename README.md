@@ -1,53 +1,95 @@
-# HostMarketer — Hosting Client Marketing Platform
+# HostMarketer SaaS — Hosting Client Marketing Automation
 
-cPanel-friendly PHP/MySQL marketing workspace for hosting providers, WHMCS resellers and domain businesses. It extends the original Central Marketing Portal.
+PHP 8.1+ / MySQL application for hosting providers, WHMCS resellers and agencies. Includes tenant workspaces, hosting CRM, campaigns, per-workspace SMTP, WHMCS sync foundations, purchase attribution and subscription invoice scheduling.
 
-## First-version modules
-- Hosting CRM: clients, brands, service type, domain/hostname, status, renewal date and amount
-- Renewal overview: active services due in the next 30 days
-- Channel-specific consent: separate Email, SMS and WhatsApp opt-in status; imported contacts remain unknown
-- Email campaigns through SMTP
-- SMS and WhatsApp campaigns through a configurable provider HTTP JSON API
-- Facebook / Instagram / LinkedIn content planner (draft and planned publish time; manual publishing in v1)
-- Existing CSV and WHMCS SQL contact import retained
-- Admin login, CSRF protection, CLI worker and cPanel cron support
+## Deployment: existing installation
 
-## Requirements
-PHP 8.1+, MySQL 5.7+/MariaDB 10.4+, PDO MySQL, OpenSSL, mbstring and cURL (for SMS/WhatsApp API delivery). HTTPS is required for production use.
+1. Take a full database and files backup.
+2. Deploy the `saas-foundation` branch to a **staging copy first**.
+3. Confirm PHP 8.1+, PDO MySQL, OpenSSL, cURL and mbstring are enabled.
+4. Run the additive migration from cPanel Terminal:
+   ```bash
+   /usr/local/bin/php /home/CPANEL_USER/public_html/saas-migrate.php --confirm
+   ```
+5. Verify the legacy administrator can sign in. Existing rows are assigned to one legacy tenant; existing unsubscribe tokens are re-keyed once per tenant.
+6. Open `/saas.php`, set the public portal URL and configure the workspace SMTP.
+7. Create a separate workspace from `/signup.php` to test tenant isolation. Never use real client lists in staging.
 
-## Install on cPanel
-1. Create a MySQL database and user; grant all privileges.
-2. Upload/extract the repository into the subdomain document root.
-3. Visit /install.php, enter DB details and create the first admin (12+ character password).
-4. Delete install.php after installation.
-5. Sign in at /index.php?p=login, create a Brand and import WHMCS contacts.
-6. Open /hostmarketer.php. It creates its additional tables and channel-consent columns automatically on first visit.
-7. Add hosting services and renewal dates, then configure channels.
+Do not run `install.php` on an existing database. Do not deploy to production until staging migration and sending tests pass.
 
-For an existing Central Marketing Portal installation, back up the database and files first. Deploy the updated files, sign in, and visit /hostmarketer.php once to apply the additive schema changes. Existing data is retained. Do not run install.php on an existing installation.
+## Fresh installation
 
-## Channel setup and delivery
-- **Email:** configure SMTP in the legacy dashboard's SMTP page.
-- **SMS / WhatsApp:** in HostMarketer → Channels, enter the provider's HTTPS API URL, API token and sender ID. The generic adapter sends a JSON POST body: `{"to":"recipient","message":"text","from":"sender"}`, with `Authorization: Bearer <token>` when a token is configured. Providers with a different payload or authentication format need a small provider-specific adapter.
-- Mark channel consent as subscribed only when you have valid documented permission for that specific channel. The three channel consents are separate.
-- Create a campaign, then queue it. Run the CLI worker from cPanel Cron Jobs (replace the path and token):
+1. Create a MySQL database/user in cPanel.
+2. Upload the repository and visit `/install.php` to create the first platform administrator.
+3. Before first login, run `saas-migrate.php --confirm` from CLI to create the first legacy workspace and SaaS tables.
+4. Sign in, configure the legacy workspace, and use `/signup.php` for new customer workspaces.
+5. Remove or block `install.php` after installation. Protect `storage/config.php` and keep its secret stable; it encrypts connector and SMTP credentials.
+
+## Tenant and channel setup
+
+- Each new signup creates a separate tenant, owner membership, brand and 14-day trial.
+- Contacts, brands, campaigns, services, imports, recipients, consent, reports and workers are scoped by tenant.
+- Each workspace must configure its own SMTP. SaaS campaigns do not fall back to a shared global SMTP.
+- SMS and WhatsApp provider credentials are encrypted in the tenant-specific settings table. Generic JSON provider adapter still depends on the provider's API contract.
+- Imported/synced contacts remain unknown consent; syncing a WHMCS billing record never opts someone into marketing.
+- Keep HTTPS enabled.
+
+## WHMCS synchronization (both connector types)
+
+Open **SaaS Settings → Connectors**:
+- **WHMCS API:** use an HTTPS `includes/api.php` endpoint, API identifier and API secret. Create a WHMCS API role with only the required read permissions.
+- **WHMCS read-only MySQL:** use a dedicated MySQL user with SELECT-only privileges on the WHMCS database. Restrict remote access to the HostMarketer server IP. Never use the WHMCS root account.
+
+Configure both connector types as selected: the API connector imports clients and orders; the read-only MySQL connector imports clients, hosting services and orders in bulk. Sync runs are idempotent, store external record IDs and schedule the next sync 10 days later. It does not change marketing consent.
+
+Add a daily cPanel cron job:
+```bash
+/usr/local/bin/php /home/CPANEL_USER/public_html/saas-sync.php --token=WORKER_TOKEN
+```
+Replace `WORKER_TOKEN` with the `secret` value in the protected `storage/config.php`. The sync worker only processes connectors that are due.
+
+## Campaign worker
+
+Run every minute:
 ```bash
 /usr/local/bin/php /home/CPANEL_USER/public_html/worker.php --token=WORKER_TOKEN
 ```
-Run once per minute. Each run processes up to 50 recipients. Check provider rate limits, SPF, DKIM and DMARC.
+The worker uses tenant SMTP or tenant SMS/WhatsApp settings, checks channel-specific consent at send time, processes up to 50 recipients per run, and records usage.
 
-## Facebook / Social Media
-The Social Planner stores Facebook, Instagram and LinkedIn content drafts and planned publish times. Publishing is manual in v1; direct publishing requires platform app setup, permissions and tokens and is not claimed as enabled.
+### Hybrid purchase tracking
 
-## Hosting client workflow
-Import contacts from WHMCS CSV/SQL, add each client's hosting service and next due date, maintain channel-specific consent, then send renewal, upgrade, reactivation or promotional campaigns. Use message placeholders `{{name}}` and `{{email}}`.
+Use a unique link placeholder in an email campaign:
+```text
+{{track:https://billing.example.com/cart.php?a=add&pid=1}}
+```
+The worker creates a recipient-specific tracking URL. The redirect adds `hm_click` to the destination URL. Install `integrations/whmcs/hooks/hostmarketer-attribution.php` in WHMCS at `includes/hooks/hostmarketer-attribution.php`, then configure the HostMarketer webhook URL and the one-time key generated in SaaS Settings.
 
-## Safety and limitations
-- Do not message unknown/unsubscribed contacts or purchased/scraped lists. Follow provider terms and local privacy/anti-spam laws.
-- SMS/WhatsApp delivery depends on your provider's API contract. The generic adapter may need customization for provider-specific payloads, signatures or response formats.
-- Social publishing is manual in this first version.
-- Service records are added manually; live WHMCS API sync, automatic invoice/domain renewal sync, recurring reminder automation, multi-user roles, 2FA, bounce webhooks and detailed analytics are not included yet.
-- Protect database credentials and backups. Keep the portal private behind HTTPS.
+The hook forwards checkout order details and the click token to `purchase-webhook.php`. This records an order placed at checkout; it does not independently confirm that an invoice was paid. Click/order-token matches are reported as **attributed orders**. Email-and-time matches without a tracked click are reported only as **matched orders**, not proven campaign conversions.
+
+## Subscription invoices and usage credits
+
+- Plans support monthly subscription, credits, or both.
+- The daily invoice worker generates monthly invoices when a paid plan's trial/period ends.
+- Usage is recorded in a tenant ledger by the sending worker. The email worker enforces the included monthly allowance and then consumes prepaid email credits.
+- Add daily cPanel cron:
+  ```bash
+  /usr/local/bin/php /home/CPANEL_USER/public_html/saas-billing.php --token=WORKER_TOKEN
+  ```
+  Operator-only verified payment commands:
+  ```bash
+  /usr/local/bin/php /home/CPANEL_USER/public_html/saas-invoice-paid.php --token=WORKER_TOKEN --tenant=TENANT_ID --invoice=INVOICE_NUMBER --reference=VERIFIED_PAYMENT_REFERENCE
+  /usr/local/bin/php /home/CPANEL_USER/public_html/saas-credit.php --token=WORKER_TOKEN --tenant=TENANT_ID --credits=1000 --reference=VERIFIED_PAYMENT_REFERENCE
+  ```
+- Payment gateway checkout and provider callbacks are **not implemented yet**. After verifying a payment externally, the platform operator can settle an invoice with `saas-invoice-paid.php` or grant credits with `saas-credit.php` from CLI. Never run these commands before verifying payment. Customer self-issued credits are disabled.
+
+## Important rollout limits
+
+- This is a staged SaaS implementation. Tenant-scoped workflows exist, but public signup currently has no email verification, CAPTCHA or abuse throttling. Keep registration behind access controls until those protections are added. Do not expose the service publicly until you have completed staging security tests, PHP lint, migration rehearsal, SMTP test, connector test and webhook test.
+- WHMCS API/DB sync needs validation against the exact WHMCS version, API permissions, database prefix and provider data. Sync is scheduled every 10 days; check the connector sync history after the first run. MySQL connector queries assume standard `tbl*` table names.
+- The generic SMS/WhatsApp provider request format may need an adapter for your provider.
+- Social planner remains manual publishing; Meta/LinkedIn direct publishing is not included.
+- Payment gateway integration and automated credit purchase are pending.
+- Do not send marketing to unknown/unsubscribed contacts or purchased/scraped lists.
 
 ## Donation
 https://resellnom.com/pay
