@@ -48,6 +48,8 @@ try {
         if(!hm_index_exists($db,$table,'idx_'.$table.'_tenant')) $db->exec("ALTER TABLE `$table` ADD INDEX `idx_".$table."_tenant` (tenant_id)");
         $db->exec("ALTER TABLE `$table` MODIFY tenant_id BIGINT UNSIGNED NOT NULL");
     }
+    if(hm_index_exists($db,'contacts','email')) $db->exec("ALTER TABLE contacts DROP INDEX email");
+    if(!hm_index_exists($db,'contacts','uq_contacts_tenant_email')) $db->exec("ALTER TABLE contacts ADD UNIQUE KEY uq_contacts_tenant_email(tenant_id,email)");
     if(!hm_column_exists($db,'campaigns','tracking_enabled')) $db->exec("ALTER TABLE campaigns ADD tracking_enabled TINYINT(1) NOT NULL DEFAULT 1");
     if(!hm_column_exists($db,'campaigns','tracking_window_days')) $db->exec("ALTER TABLE campaigns ADD tracking_window_days SMALLINT UNSIGNED NOT NULL DEFAULT 30");
     $db->exec("INSERT IGNORE INTO billing_plans(code,name,monthly_price,currency,included_contacts,included_emails,max_users) VALUES ('starter','Starter',0,'USD',1000,1000,1),('growth','Growth',29,'USD',10000,25000,5),('agency','Agency',99,'USD',50000,150000,20)");
