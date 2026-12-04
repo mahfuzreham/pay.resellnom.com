@@ -12,6 +12,7 @@ function flash($s){$_SESSION['flash']=$s;}
 function redirect_to($p='dashboard'){header('Location: index.php?p='.$p);exit;}
 function logged_in(){return !empty($_SESSION['user_id']);}
 function hm_tenant_id(): int {return (int)($_SESSION['tenant_id']??0);}
+function hm_assert_tenant_row(string $table,int $id): void {global $db;$allowed=['contacts','brands','campaigns'];if(!in_array($table,$allowed,true)||$id<1)throw new RuntimeException('Invalid related record.');$q=$db->prepare('SELECT id FROM '.$table.' WHERE id=? AND tenant_id=?');$q->execute([$id,hm_tenant_id()]);if(!$q->fetchColumn())throw new RuntimeException('Selected record does not belong to this workspace.');}
 function require_login(){
  if(!logged_in()){header('Location: index.php?p=login');exit;}
  if(empty($_SESSION['tenant_id'])){
