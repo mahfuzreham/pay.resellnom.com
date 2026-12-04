@@ -18,10 +18,10 @@ add_hook('ClientAreaPage', 1, function ($vars) {
 add_hook('AfterShoppingCartCheckout', 1, function ($vars) {
     try {
         $orderId = (int)($vars['OrderID'] ?? $vars['orderid'] ?? 0);
-        if (!$orderId || !class_exists('WHMCS\\Database\\Capsule')) { return; }
-        $order = WHMCS\\Database\\Capsule::table('tblorders')->where('id', $orderId)->first();
+        if (!$orderId || !class_exists('WHMCS\Database\Capsule')) { return; }
+        $order = WHMCS\Database\Capsule::table('tblorders')->where('id', $orderId)->first();
         if (!$order) { return; }
-        $client = WHMCS\\Database\\Capsule::table('tblclients')->where('id', $order->userid)->first();
+        $client = WHMCS\Database\Capsule::table('tblclients')->where('id', $order->userid)->first();
         if (!$client || empty($client->email)) { return; }
         $payload = [
             'external_order_id' => (string)$order->id,
