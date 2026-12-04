@@ -4,7 +4,7 @@ Options -Indexes
 </FilesMatch>
 <IfModule mod_rewrite.c>
  RewriteEngine On
- RewriteRule ^(app\.php|database/|storage/|integrations/|vendor/) - [F,L]
+ RewriteRule ^(app\.php|database/|storage/|integrations/|vendor/|\.git/|\.github/) - [F,L]
  RewriteCond %{HTTPS} !=on
  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 </IfModule>
