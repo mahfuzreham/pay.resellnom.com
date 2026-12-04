@@ -139,3 +139,4 @@ MIT.
 - If a required table is missing, the CLI migration stops with the table name and a database-schema/permissions hint. Back up the database before running migrations.
 - Security-guard exceptions are written to the PHP/server error log. Browser responses for login and payment requests remain generic and do not expose database details.
 - CI executes `database/platform_schema.sql` against a temporary MariaDB service and verifies all platform tables, including the security-event and rate-limit tables.
+- The automated release workflow validates and updates `HM_APP_VERSION` before publishing each patch release.
