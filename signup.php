@@ -12,7 +12,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   $q=$db->prepare('INSERT INTO users(name,email,password_hash) VALUES(?,?,?)');$q->execute([$name,$email,password_hash($password,PASSWORD_DEFAULT)]);$uid=(int)$db->lastInsertId();
   $q=$db->prepare("INSERT INTO tenants(name,slug,status) VALUES(?,?,'trial')");$q->execute([$workspace,$slug]);$tid=(int)$db->lastInsertId();
   $q=$db->prepare("INSERT INTO tenant_users(tenant_id,user_id,role) VALUES(?,?,'owner')");$q->execute([$tid,$uid]);
-  $q=$db->prepare('SELECT id FROM billing_plans WHERE id=? AND active=1 LIMIT 1');$q->execute([$planId]);$plan=(int)$q->fetchColumn();if(!$plan)throw new RuntimeException('Starter plan is unavailable. Run the SaaS database migration first.');
+  $q=$db->prepare('SELECT id FROM billing_plans WHERE id=? AND active=1 LIMIT 1');$q->execute([$planId]);$plan=(int)$q->fetchColumn();if(!$plan)throw new RuntimeException('Selected plan is unavailable. Run the SaaS database migration first.');
   $q=$db->prepare("INSERT INTO tenant_subscriptions(tenant_id,plan_id,status,billing_mode,trial_ends_at) VALUES(?,?,'trial','both',DATE_ADD(NOW(),INTERVAL 14 DAY))");$q->execute([$tid,$plan]);
   $q=$db->prepare('INSERT INTO brands(name,tenant_id) VALUES(?,?)');$q->execute([$workspace,$tid]);
   $db->commit();session_regenerate_id(true);$_SESSION['user_id']=$uid;$_SESSION['user_name']=$name;$_SESSION['tenant_id']=$tid;header('Location: saas.php');exit;
