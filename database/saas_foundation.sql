@@ -180,3 +180,35 @@ CREATE TABLE IF NOT EXISTS purchase_events (
  CONSTRAINT fk_purchase_contact FOREIGN KEY(contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
  CONSTRAINT fk_purchase_click FOREIGN KEY(click_id) REFERENCES campaign_tracking_clicks(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+CREATE TABLE IF NOT EXISTS tenant_webhook_keys (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ connector_id BIGINT UNSIGNED DEFAULT NULL,
+ key_hash CHAR(64) NOT NULL,
+ label VARCHAR(120) NOT NULL DEFAULT 'WHMCS attribution hook',
+ active TINYINT(1) NOT NULL DEFAULT 1,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ last_used_at DATETIME DEFAULT NULL,
+ INDEX(tenant_id,active),
+ CONSTRAINT fk_webhook_tenant FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+ CONSTRAINT fk_webhook_connector FOREIGN KEY(connector_id) REFERENCES tenant_connectors(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS billing_invoices (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ subscription_id BIGINT UNSIGNED DEFAULT NULL,
+ invoice_number VARCHAR(80) NOT NULL,
+ amount DECIMAL(12,2) NOT NULL,
+ currency CHAR(3) NOT NULL DEFAULT 'USD',
+ status ENUM('draft','unpaid','paid','void','refunded') NOT NULL DEFAULT 'unpaid',
+ due_at DATETIME DEFAULT NULL,
+ paid_at DATETIME DEFAULT NULL,
+ payment_reference VARCHAR(190) DEFAULT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY uq_tenant_invoice(tenant_id,invoice_number),
+ INDEX(tenant_id,status,due_at),
+ CONSTRAINT fk_billing_invoice_tenant FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+ CONSTRAINT fk_billing_invoice_subscription FOREIGN KEY(subscription_id) REFERENCES tenant_subscriptions(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
