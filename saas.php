@@ -6,7 +6,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();try{
   $type=$_POST['connector_type']??'';if(!in_array($type,['whmcs_api','whmcs_mysql'],true))throw new Exception('Unsupported connector type.');
   $label=trim($_POST['label']??'');if($label==='')throw new Exception('Connector label required.');
   $base=trim($_POST['base_url']??'');$host=trim($_POST['host']??'');$dbname=trim($_POST['database_name']??'');$user=trim($_POST['username']??'');$secret=trim($_POST['secret']??'');$extra=trim($_POST['extra_secret']??'');
-  if($type==='whmcs_api'&&!filter_var($base,FILTER_VALIDATE_URL))throw new Exception('Enter a valid WHMCS API endpoint URL.');
+  if($type==='whmcs_api'&&(!filter_var($base,FILTER_VALIDATE_URL)||strtolower((string)parse_url($base,PHP_URL_SCHEME))!=='https'))throw new Exception('Enter a valid HTTPS WHMCS API endpoint URL.');
+  if($type==='whmcs_api'&&(!$secret||!$extra))throw new Exception('WHMCS API identifier and API secret are both required.');
   if($type==='whmcs_mysql'&&(!$host||!$dbname||!$user||!$secret))throw new Exception('Database host, name, read-only username and password are required.');
   $payload=json_encode(['secret'=>$secret,'extra'=>$extra],JSON_THROW_ON_ERROR);
   $q=$db->prepare("INSERT INTO tenant_connectors(tenant_id,connector_type,label,base_url,host,database_name,username,credentials_enc,sync_enabled,sync_interval_days,status,next_sync_at) VALUES(?,?,?,?,?,?,?, ?,1,10,'active',NOW())");
