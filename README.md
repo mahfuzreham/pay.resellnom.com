@@ -84,7 +84,7 @@ The hook forwards checkout order details and the click token to `purchase-webhoo
 
 ## Important rollout limits
 
-- This is a staged SaaS implementation. Public signup and tenant-scoped workflows exist, but do not expose the service publicly until you have completed staging security tests, PHP lint, migration rehearsal, SMTP test, connector test and webhook test.
+- This is a staged SaaS implementation. Tenant-scoped workflows exist, but public signup currently has no email verification, CAPTCHA or abuse throttling. Keep registration behind access controls until those protections are added. Do not expose the service publicly until you have completed staging security tests, PHP lint, migration rehearsal, SMTP test, connector test and webhook test.
 - WHMCS API/DB sync needs validation against the exact WHMCS version, API permissions, database prefix and provider data. Sync is scheduled every 10 days; check the connector sync history after the first run. MySQL connector queries assume standard `tbl*` table names.
 - The generic SMS/WhatsApp provider request format may need an adapter for your provider.
 - Social planner remains manual publishing; Meta/LinkedIn direct publishing is not included.
