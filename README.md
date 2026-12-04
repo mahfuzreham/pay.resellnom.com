@@ -5,7 +5,7 @@ PHP 8.1+ / MySQL application for hosting providers, WHMCS resellers and agencies
 ## Deployment: existing installation
 
 1. Take a full database and files backup.
-2. Deploy the `saas-foundation` branch to a **staging copy first**.
+2. Deploy the `platform-admin-payments-security` branch (or its merged equivalent) to a **staging copy first**.
 3. Confirm PHP 8.1+, PDO MySQL, OpenSSL, cURL and mbstring are enabled.
 4. Run the additive migration from cPanel Terminal:
    ```bash
@@ -103,7 +103,7 @@ Configure credentials in **Platform Admin → Gateways**. Secrets are encrypted 
 ## Security baseline
 
 - HTTPS is enforced by `.htaccess`; private storage/database/integration directories are denied at the web server.
-- App-level security headers and per-IP request throttles protect login and general HTTP routes. Raw visitor IPs are not stored in the security log; HMAC hashes are stored instead.
+- App-level security headers and per-IP request throttles protect login and general HTTP routes. If the request comes from a published Cloudflare proxy CIDR, the app trusts Cloudflare's CF-Connecting-IP header; otherwise it uses REMOTE_ADDR. Raw visitor IPs are not stored in the security log; HMAC hashes are stored instead. Keep the Cloudflare CIDR list current.
 - This is not a full VPN detector. Reliable VPN/proxy classification requires a maintained IP-reputation service or Cloudflare WAF/Bot Management rules on the domain. Do not trust `X-Forwarded-For` from arbitrary clients.
 - Before public launch, add email verification, CAPTCHA/Turnstile, signup throttling, admin 2FA, and provider-specific webhook monitoring. Use Cloudflare proxy with SSL/TLS Full (strict), WAF managed rules and rate limiting.
 
