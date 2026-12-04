@@ -6,7 +6,7 @@ $lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_billing',1)")->fetchColumn(
 try{
  $q=$db->query("SELECT s.*,p.monthly_price,p.currency,p.name plan_name FROM tenant_subscriptions s JOIN billing_plans p ON p.id=s.plan_id JOIN tenants t ON t.id=s.tenant_id WHERE s.status IN ('trial','active','past_due') AND s.billing_mode IN ('monthly','both') AND p.monthly_price>0 AND ((s.current_period_end IS NOT NULL AND s.current_period_end<=NOW()) OR (s.current_period_end IS NULL AND s.trial_ends_at IS NOT NULL AND s.trial_ends_at<=NOW())) ORDER BY s.tenant_id LIMIT 500");
  $rows=$q->fetchAll();$made=0;
- foreach($rows as $s){$tenant=(int)$s['tenant_id'];$period=$s['current_period_end']?:$s['trial_ends_at'];$periodKey=date('Ym',strtotime($period));$number='HM-'.$tenant.'-'.$periodKey;
+ foreach($rows as $s){$tenant=(int)$s['tenant_id'];$unpaid=$db->prepare("SELECT COUNT(*) FROM billing_invoices WHERE tenant_id=? AND status='unpaid'");$unpaid->execute([$tenant]);if((int)$unpaid->fetchColumn()>0)continue;$period=$s['current_period_end']?:$s['trial_ends_at'];$periodKey=date('Ym',strtotime($period));$number='HM-'.$tenant.'-'.$periodKey;
   $check=$db->prepare('SELECT id FROM billing_invoices WHERE tenant_id=? AND invoice_number=?');$check->execute([$tenant,$number]);if($check->fetchColumn())continue;
   $db->beginTransaction();
   try{$db->prepare("INSERT INTO billing_invoices(tenant_id,subscription_id,invoice_number,amount,currency,status,due_at) VALUES(?,?,?,?,?,'unpaid',DATE_ADD(NOW(),INTERVAL 7 DAY))")->execute([$tenant,$s['id'],$number,$s['monthly_price'],$s['currency']]);
