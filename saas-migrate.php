@@ -27,10 +27,10 @@ function hm_index_exists(PDO $db, string $table, string $index): bool {
 $lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_migration',30)")->fetchColumn();
 if((int)$lock!==1) exit("Could not acquire migration lock.\n");
 try {
-    $ddl=file_get_contents(__DIR__.'/database/saas_foundation.sql');
-    foreach(array_filter(array_map('trim',explode(';',$ddl))) as $statement) $db->exec($statement);
+    foreach(['database/saas_foundation.sql','database/platform_schema.sql'] as $schemaFile){$ddl=file_get_contents(__DIR__.'/'.$schemaFile);foreach(array_filter(array_map('trim',explode(';',$ddl))) as $statement)$db->exec($statement);}
     $user=$db->query("SELECT id,name,email FROM users ORDER BY id LIMIT 1")->fetch();
     if(!$user) throw new RuntimeException('No administrator exists. Complete the original installation first.');
+    $db->prepare('INSERT IGNORE INTO platform_admins(user_id) VALUES(?)')->execute([$user['id']]);
     $slug='legacy-'.substr(hash('sha256',(string)$user['email']),0,12);
     $q=$db->prepare("SELECT id FROM tenants WHERE slug=?");$q->execute([$slug]);$tenantId=$q->fetchColumn();
     if(!$tenantId){
