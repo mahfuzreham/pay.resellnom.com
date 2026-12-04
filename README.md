@@ -122,3 +122,13 @@ https://resellnom.com/pay
 
 ## License
 MIT.
+
+
+## Version and update notifications
+
+- The first merged release workflow run on `main` publishes **v1.0.0**.
+- Each later push to `main` publishes the next patch release automatically (v1.0.1, v1.0.2, etc.) with GitHub-generated release notes.
+- Platform Super Admins can open **Platform Admin → Updates** to check the latest published release.
+- The checker caches its result for 10 minutes; use **Check for updates now** to bypass the cache.
+- The update screen is notification-only. Back up files and database, review release notes, and deploy manually. It never runs migrations or overwrites `storage/config.php`.
+- Before deploying a newer release, update `HM_APP_VERSION` in `version.php` to the release version so the installed version is reported correctly.
