@@ -33,7 +33,7 @@ function smtp_send($to,$name,$subject,$html){
  $tenant=hm_tenant_id();$settings=null;
  if($tenant){$q=$db->prepare('SELECT * FROM tenant_smtp_settings WHERE tenant_id=?');$q->execute([$tenant]);$settings=$q->fetch();}
  if($settings){$host=$settings['host'];$port=(int)$settings['port'];$user=$settings['username']??'';$pass=hm_decrypt($settings['password_enc']??'');$secure=$settings['encryption'];$from=$settings['from_email'];$fromName=$settings['from_name'];}
- else{$host=get_setting('smtp_host');$port=(int)get_setting('smtp_port','587');$user=get_setting('smtp_user');$pass=get_setting('smtp_pass');$secure=get_setting('smtp_secure','tls');$from=get_setting('smtp_from');$fromName=get_setting('smtp_from_name','Marketing');}
+ else{if($tenant)throw new Exception('This workspace must configure its own SMTP credentials in SaaS Settings.');$host=get_setting('smtp_host');$port=(int)get_setting('smtp_port','587');$user=get_setting('smtp_user');$pass=get_setting('smtp_pass');$secure=get_setting('smtp_secure','tls');$from=get_setting('smtp_from');$fromName=get_setting('smtp_from_name','Marketing');}
  if(!$host||!$from)throw new Exception('Configure workspace SMTP first.');
  $target=($secure==='ssl'?'ssl://':'').$host.':'.$port;$fp=stream_socket_client($target,$errno,$errstr,20,STREAM_CLIENT_CONNECT);if(!$fp)throw new Exception("SMTP connection failed: $errstr");
  stream_set_timeout($fp,20);
