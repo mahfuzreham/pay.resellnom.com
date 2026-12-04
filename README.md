@@ -64,7 +64,7 @@ Use a unique link placeholder in an email campaign:
 ```
 The worker creates a recipient-specific tracking URL. The redirect adds `hm_click` to the destination URL. Install `integrations/whmcs/hooks/hostmarketer-attribution.php` in WHMCS at `includes/hooks/hostmarketer-attribution.php`, then configure the HostMarketer webhook URL and the one-time key generated in SaaS Settings.
 
-The hook forwards checkout order details and the click token to `purchase-webhook.php`. Click/order-token matches are reported as **attributed**. Email-and-time matches without a tracked click are reported only as **matched**, not proven campaign conversions.
+The hook forwards checkout order details and the click token to `purchase-webhook.php`. This records an order placed at checkout; it does not independently confirm that an invoice was paid. Click/order-token matches are reported as **attributed orders**. Email-and-time matches without a tracked click are reported only as **matched orders**, not proven campaign conversions.
 
 ## Subscription invoices and usage credits
 
