@@ -80,7 +80,7 @@ The hook forwards checkout order details and the click token to `purchase-webhoo
   /usr/local/bin/php /home/CPANEL_USER/public_html/saas-invoice-paid.php --token=WORKER_TOKEN --tenant=TENANT_ID --invoice=INVOICE_NUMBER --reference=VERIFIED_PAYMENT_REFERENCE
   /usr/local/bin/php /home/CPANEL_USER/public_html/saas-credit.php --token=WORKER_TOKEN --tenant=TENANT_ID --credits=1000 --reference=VERIFIED_PAYMENT_REFERENCE
   ```
-- Payment gateway checkout and provider callbacks are **not implemented yet**. After verifying a payment externally, the platform operator can settle an invoice with `saas-invoice-paid.php` or grant credits with `saas-credit.php` from CLI. Never run these commands before verifying payment. Customer self-issued credits are disabled.
+- Provider-verified checkout and callbacks are implemented for bKash, ShurjoPay and Stripe in this feature branch. The operator CLI settlement and credit commands remain available for verified manual adjustments; never run them before independently verifying payment. Customer self-issued credits are disabled.
 
 ## Platform administrator, privacy and payment gateways
 
@@ -105,11 +105,12 @@ Configure credentials in **Platform Admin → Gateways**. Secrets are encrypted 
 - HTTPS is enforced by `.htaccess`; private storage/database/integration directories are denied at the web server.
 - App-level security headers and per-IP request throttles protect login and general HTTP routes. If the request comes from a published Cloudflare proxy CIDR, the app trusts Cloudflare's CF-Connecting-IP header; otherwise it uses REMOTE_ADDR. Raw visitor IPs are not stored in the security log; HMAC hashes are stored instead. Keep the Cloudflare CIDR list current.
 - This is not a full VPN detector. Reliable VPN/proxy classification requires a maintained IP-reputation service or Cloudflare WAF/Bot Management rules on the domain. Do not trust `X-Forwarded-For` from arbitrary clients.
-- Before public launch, add email verification, CAPTCHA/Turnstile, signup throttling, admin 2FA, and provider-specific webhook monitoring. Use Cloudflare proxy with SSL/TLS Full (strict), WAF managed rules and rate limiting.
+- Before public launch, add email verification, CAPTCHA/Turnstile, signup throttling and admin 2FA; also enable provider-specific webhook monitoring. Use Cloudflare proxy with SSL/TLS Full (strict), WAF managed rules and rate limiting.
 
-## Important rollout limits
+## Deployment readiness and rollout gates
 
-- This is a staged SaaS implementation. Tenant-scoped workflows exist, but public signup currently has no email verification, CAPTCHA or abuse throttling. Keep registration behind access controls until those protections are added. Do not expose the service publicly until you have completed staging security tests, PHP lint, migration rehearsal, SMTP test, connector test and webhook test.
+- This branch is a **staging deployment candidate**, not yet cleared for unrestricted public production. Public signup currently has no email verification, CAPTCHA/Turnstile or signup abuse throttling; keep signup disabled or access-controlled until those protections are added. Admin 2FA is also a production hardening requirement.
+- Follow [`DEPLOYMENT.md`](DEPLOYMENT.md) for cPanel preflight, backup, migration, cron setup, gateway validation and rollback. Never run the migration on production before a successful staging rehearsal.
 - WHMCS API/DB sync needs validation against the exact WHMCS version, API permissions, database prefix and provider data. Sync is scheduled every 10 days; check the connector sync history after the first run. MySQL connector queries assume standard `tbl*` table names.
 - The generic SMS/WhatsApp provider request format may need an adapter for your provider.
 - Social planner remains manual publishing; Meta/LinkedIn direct publishing is not included.
