@@ -15,12 +15,12 @@ function hm_table_exists(PDO $db, string $table): bool {
     return (bool)$q->fetchColumn();
 }
 function hm_column_exists(PDO $db, string $table, string $column): bool {
-    $q=$db->query("SHOW COLUMNS FROM `".$table."\"");
+    $q=$db->query("SHOW COLUMNS FROM `".$table."`");
     foreach($q->fetchAll(PDO::FETCH_COLUMN) as $name) if($name===$column) return true;
     return false;
 }
 function hm_index_exists(PDO $db, string $table, string $index): bool {
-    $q=$db->prepare("SHOW INDEX FROM `".$table."\" WHERE Key_name=?");
+    $q=$db->prepare("SHOW INDEX FROM `".$table."` WHERE Key_name=?");
     $q->execute([$index]);
     return (bool)$q->fetch();
 }
@@ -45,7 +45,7 @@ try {
         if(!hm_column_exists($db,$table,'tenant_id')) $db->exec("ALTER TABLE `$table` ADD tenant_id BIGINT UNSIGNED NULL");
         $q=$db->prepare("UPDATE `$table` SET tenant_id=? WHERE tenant_id IS NULL OR tenant_id=0");
         $q->execute([$tenantId]);
-        if(!hm_index_exists($db,$table,'idx_'.$table.'_tenant')) $db->exec("ALTER TABLE `$table` ADD INDEX idx_`".$table."`_tenant(tenant_id)");
+        if(!hm_index_exists($db,$table,'idx_'.$table.'_tenant')) $db->exec("ALTER TABLE `$table` ADD INDEX `idx_".$table."_tenant` (tenant_id)");
         $db->exec("ALTER TABLE `$table` MODIFY tenant_id BIGINT UNSIGNED NOT NULL");
     }
     if(!hm_column_exists($db,'campaigns','tracking_enabled')) $db->exec("ALTER TABLE campaigns ADD tracking_enabled TINYINT(1) NOT NULL DEFAULT 1");
