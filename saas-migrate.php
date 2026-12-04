@@ -67,7 +67,7 @@ try {
         $q->execute([$tenantId,$planId]);
     }
     echo "SaaS foundation migration completed. Legacy workspace tenant ID: {$tenantId}\n";
-    echo "IMPORTANT: Tenant-aware application enforcement is not enabled by this schema migration alone. Keep SaaS signup disabled until tenant scoping is implemented and tested.\n";
+    echo "Migration complete. Validate tenant isolation, connector sync, SMTP and attribution on staging before production rollout.\n";
 } finally {
     $db->query("SELECT RELEASE_LOCK('hostmarketer_saas_migration')");
 }
