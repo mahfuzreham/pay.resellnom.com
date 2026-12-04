@@ -57,5 +57,13 @@ function hm_sync_connector(PDO $db,array $c): array {
  }catch(Throwable $e){$db->prepare("UPDATE tenant_connectors SET status='error',next_sync_at=DATE_ADD(NOW(),INTERVAL 1 DAY) WHERE id=? AND tenant_id=?")->execute([$id,$tenant]);$db->prepare("UPDATE connector_sync_runs SET status='failed',finished_at=NOW(),error_summary=? WHERE id=?")->execute([substr($e->getMessage(),0,1500),$run]);fwrite(STDERR,"Connector {$id}: ".$e->getMessage()."\n");}
  return $stats;
 }
-$lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_sync',1)")->fetchColumn();if((int)$lock!==1){echo "Sync job already running.\\n";exit;}\n$q=$db->query("SELECT * FROM tenant_connectors WHERE sync_enabled=1 AND status IN ('active','error') AND (next_sync_at IS NULL OR next_sync_at<=NOW()) ORDER BY next_sync_at LIMIT 20");$connectors=$q->fetchAll();if(!$connectors){echo "No connectors due for sync.\n";exit;}
-foreach($connectors as $c){$stats=hm_sync_connector($db,$c);echo "Connector {$c['id']}: ".json_encode($stats)."\n";}
+$lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_sync',1)")->fetchColumn();
+if((int)$lock!==1){echo "Sync job already running.\n";exit;}
+try {
+ $q=$db->query("SELECT * FROM tenant_connectors WHERE sync_enabled=1 AND status IN ('active','error') AND (next_sync_at IS NULL OR next_sync_at<=NOW()) ORDER BY next_sync_at LIMIT 20");
+ $connectors=$q->fetchAll();
+ if(!$connectors){echo "No connectors due for sync.\n";exit;}
+ foreach($connectors as $connector){$stats=hm_sync_connector($db,$connector);echo "Connector {$connector['id']}: ".json_encode($stats)."\n";}
+} finally {
+ $db->query("SELECT RELEASE_LOCK('hostmarketer_saas_sync')");
+}
