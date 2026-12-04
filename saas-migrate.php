@@ -37,9 +37,9 @@ try {
         $q=$db->prepare("INSERT INTO tenants(name,slug,status) VALUES(?,?,'active')");
         $q->execute([trim($user['name'])?:'Legacy Workspace',$slug]);$tenantId=(int)$db->lastInsertId();
     } else $tenantId=(int)$tenantId;
-    $q=$db->prepare("INSERT IGNORE INTO tenant_users(tenant_id,user_id,role) VALUES(?,?,'owner')");
+    $q=$db->prepare("INSERT IGNORE INTO tenant_users(tenant_id,user_id,role) SELECT ?,id,IF(id=?,'owner','admin') FROM users");
     $q->execute([$tenantId,$user['id']]);
-    $tables=['brands','contacts','campaigns','campaign_recipients','imports','hosting_services','social_posts'];
+    $tables=['brands','contacts','campaigns','campaign_recipients','contact_brands','imports','hosting_services','social_posts'];
     foreach($tables as $table){
         if(!hm_table_exists($db,$table)) continue;
         if(!hm_column_exists($db,$table,'tenant_id')) $db->exec("ALTER TABLE `$table` ADD tenant_id BIGINT UNSIGNED NULL");
