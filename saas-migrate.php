@@ -1,0 +1,64 @@
+<?php
+/**
+ * HostMarketer SaaS foundation migration.
+ * Run from CLI: php saas-migrate.php --confirm
+ * Back up files and database before running. This migration is additive and preserves legacy records.
+ */
+require __DIR__ . '/app.php';
+if (PHP_SAPI !== 'cli' || !in_array('--confirm', $argv ?? [], true)) {
+    http_response_code(403);
+    exit("CLI only. Run: php saas-migrate.php --confirm\n");
+}
+function hm_table_exists(PDO $db, string $table): bool {
+    $q=$db->prepare("SHOW TABLES LIKE ?");
+    $q->execute([$table]);
+    return (bool)$q->fetchColumn();
+}
+function hm_column_exists(PDO $db, string $table, string $column): bool {
+    $q=$db->query("SHOW COLUMNS FROM `".$table."\"");
+    foreach($q->fetchAll(PDO::FETCH_COLUMN) as $name) if($name===$column) return true;
+    return false;
+}
+function hm_index_exists(PDO $db, string $table, string $index): bool {
+    $q=$db->prepare("SHOW INDEX FROM `".$table."\" WHERE Key_name=?");
+    $q->execute([$index]);
+    return (bool)$q->fetch();
+}
+$lock=$db->query("SELECT GET_LOCK('hostmarketer_saas_migration',30)")->fetchColumn();
+if((int)$lock!==1) exit("Could not acquire migration lock.\n");
+try {
+    $ddl=file_get_contents(__DIR__.'/database/saas_foundation.sql');
+    foreach(array_filter(array_map('trim',explode(';',$ddl))) as $statement) $db->exec($statement);
+    $user=$db->query("SELECT id,name,email FROM users ORDER BY id LIMIT 1")->fetch();
+    if(!$user) throw new RuntimeException('No administrator exists. Complete the original installation first.');
+    $slug='legacy-'.substr(hash('sha256',(string)$user['email']),0,12);
+    $q=$db->prepare("SELECT id FROM tenants WHERE slug=?");$q->execute([$slug]);$tenantId=$q->fetchColumn();
+    if(!$tenantId){
+        $q=$db->prepare("INSERT INTO tenants(name,slug,status) VALUES(?,?,'active')");
+        $q->execute([trim($user['name'])?:'Legacy Workspace',$slug]);$tenantId=(int)$db->lastInsertId();
+    } else $tenantId=(int)$tenantId;
+    $q=$db->prepare("INSERT IGNORE INTO tenant_users(tenant_id,user_id,role) VALUES(?,?,'owner')");
+    $q->execute([$tenantId,$user['id']]);
+    $tables=['brands','contacts','campaigns','campaign_recipients','imports','hosting_services','social_posts'];
+    foreach($tables as $table){
+        if(!hm_table_exists($db,$table)) continue;
+        if(!hm_column_exists($db,$table,'tenant_id')) $db->exec("ALTER TABLE `$table` ADD tenant_id BIGINT UNSIGNED NULL");
+        $q=$db->prepare("UPDATE `$table` SET tenant_id=? WHERE tenant_id IS NULL OR tenant_id=0");
+        $q->execute([$tenantId]);
+        if(!hm_index_exists($db,$table,'idx_'.$table.'_tenant')) $db->exec("ALTER TABLE `$table` ADD INDEX idx_`".$table."`_tenant(tenant_id)");
+        $db->exec("ALTER TABLE `$table` MODIFY tenant_id BIGINT UNSIGNED NOT NULL");
+    }
+    if(!hm_column_exists($db,'campaigns','tracking_enabled')) $db->exec("ALTER TABLE campaigns ADD tracking_enabled TINYINT(1) NOT NULL DEFAULT 1");
+    if(!hm_column_exists($db,'campaigns','tracking_window_days')) $db->exec("ALTER TABLE campaigns ADD tracking_window_days SMALLINT UNSIGNED NOT NULL DEFAULT 30");
+    $db->exec("INSERT IGNORE INTO billing_plans(code,name,monthly_price,currency,included_contacts,included_emails,max_users) VALUES ('starter','Starter',0,'USD',1000,1000,1),('growth','Growth',29,'USD',10000,25000,5),('agency','Agency',99,'USD',50000,150000,20)");
+    $q=$db->prepare("SELECT id FROM billing_plans WHERE code='starter'");$q->execute();$planId=(int)$q->fetchColumn();
+    $q=$db->prepare("SELECT id FROM tenant_subscriptions WHERE tenant_id=? ORDER BY id DESC LIMIT 1");$q->execute([$tenantId]);
+    if(!$q->fetchColumn()){
+        $q=$db->prepare("INSERT INTO tenant_subscriptions(tenant_id,plan_id,status,billing_mode,trial_ends_at) VALUES(?,?,'active','both',DATE_ADD(NOW(),INTERVAL 14 DAY))");
+        $q->execute([$tenantId,$planId]);
+    }
+    echo "SaaS foundation migration completed. Legacy workspace tenant ID: {$tenantId}\n";
+    echo "IMPORTANT: Tenant-aware application enforcement is not enabled by this schema migration alone. Keep SaaS signup disabled until tenant scoping is implemented and tested.\n";
+} finally {
+    $db->query("SELECT RELEASE_LOCK('hostmarketer_saas_migration')");
+}
