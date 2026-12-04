@@ -6,6 +6,7 @@ if($p==='login'&&$_SERVER['REQUEST_METHOD']==='POST'){verify_csrf();$q=$db->prep
 if($p==='logout'){session_destroy();header('Location: index.php?p=login');exit;}
 if($p==='login'){?><!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="assets/style.css"><meta name="viewport" content="width=device-width"><title>Login</title></head><body><main class="install"><h1>Admin Login</h1><?php if(isset($_SESSION['flash'])){echo '<p class="notice">'.e($_SESSION['flash']).'</p>';unset($_SESSION['flash']);}?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><label>Email<input type="email" name="email" required></label><label>Password<input type="password" name="password" required></label><button>Login</button></form><p><a href="signup.php">Create a new workspace</a></p></main></body></html><?php exit;}
 require_login();
+if($p==='smtp'){header('Location: saas.php');exit;}
 if($_SERVER['REQUEST_METHOD']==='POST'){
  verify_csrf();
  try{
