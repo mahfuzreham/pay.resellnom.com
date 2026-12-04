@@ -7,12 +7,26 @@ on:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: hostmarketer_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: pdo_mysql
       - name: Lint PHP files
         shell: bash
         run: |
@@ -20,3 +34,10 @@ jobs:
           while IFS= read -r -d '' file; do
             php -l "$file"
           done < <(find . -type f -name '*.php' -not -path './vendor/*' -print0)
+
+      - name: Smoke-test platform SQL schema on MariaDB
+        env:
+          TEST_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=hostmarketer_test;charset=utf8mb4
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: root
+        run: php tests/platform-schema-smoke.php
