@@ -31,7 +31,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          latest="$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""')"
+          latest="$(gh api "repos/${GH_REPO}/releases?per_page=1" --jq '.[0].tag_name // ""')"
+          echo "Latest published release: ${latest:-none}"
 
           if [[ -z "$latest" ]]; then
             next="v1.0.0"
