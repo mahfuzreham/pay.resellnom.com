@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, saas-foundation, platform-admin-payments-security]
   pull_request:
-    branches: [main]
+    branches: [main, saas-foundation]
 jobs:
   lint:
     runs-on: ubuntu-latest
