@@ -212,3 +212,36 @@ CREATE TABLE IF NOT EXISTS billing_invoices (
  CONSTRAINT fk_billing_invoice_tenant FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
  CONSTRAINT fk_billing_invoice_subscription FOREIGN KEY(subscription_id) REFERENCES tenant_subscriptions(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS hosting_services (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ contact_id BIGINT NOT NULL,
+ brand_id INT NULL,
+ service_type VARCHAR(80) NOT NULL,
+ domain VARCHAR(190) DEFAULT '',
+ status VARCHAR(30) DEFAULT 'active',
+ next_due DATE NULL,
+ amount DECIMAL(12,2) NULL,
+ currency VARCHAR(8) DEFAULT 'BDT',
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ connector_id BIGINT UNSIGNED DEFAULT NULL,
+ external_id VARCHAR(190) DEFAULT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(next_due),
+ UNIQUE KEY uq_hosting_external(tenant_id,connector_id,external_id),
+ CONSTRAINT fk_hosting_contact FOREIGN KEY(contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+ CONSTRAINT fk_hosting_tenant FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
+ CONSTRAINT fk_hosting_connector FOREIGN KEY(connector_id) REFERENCES tenant_connectors(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS social_posts (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY,
+ brand_id INT NULL,
+ platform VARCHAR(30) NOT NULL,
+ content MEDIUMTEXT NOT NULL,
+ publish_at DATETIME NULL,
+ status VARCHAR(20) DEFAULT 'draft',
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ INDEX(tenant_id,publish_at),
+ CONSTRAINT fk_social_tenant FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
