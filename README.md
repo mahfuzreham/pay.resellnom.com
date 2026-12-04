@@ -82,13 +82,38 @@ The hook forwards checkout order details and the click token to `purchase-webhoo
   ```
 - Payment gateway checkout and provider callbacks are **not implemented yet**. After verifying a payment externally, the platform operator can settle an invoice with `saas-invoice-paid.php` or grant credits with `saas-credit.php` from CLI. Never run these commands before verifying payment. Customer self-issued credits are disabled.
 
+## Platform administrator, privacy and payment gateways
+
+Run the updated additive migration once from CLI after backing up:
+```bash
+/usr/local/bin/php /home/CPANEL_USER/public_html/saas-migrate.php --confirm
+```
+The first existing administrator is seeded as the platform Super Admin. Open `/platform-admin.php` to view cross-tenant totals, workspace status, the central payment ledger, global contact records (Super Admin only), security events and payment gateway settings.
+
+Workspace screens mask customer email addresses. SMTP usernames and passwords are not echoed back to workspace users. The mail worker retains server-side access only to deliver consented campaigns. This is application-level privacy; never give tenant users direct MySQL, cPanel or file-system access.
+
+Configure credentials in **Platform Admin → Gateways**. Secrets are encrypted with the installation secret in `storage/config.php`; preserve secure backups of this file.
+
+- **bKash:** supports Tokenized Checkout v1.2.0-beta sandbox/live endpoint selection, token caching, hosted checkout and server-side Execute Payment verification. Use the exact merchant credentials and API product/version supplied by bKash.
+- **ShurjoPay:** supports sandbox/live token, checkout and verification. Callback data is not trusted until the server calls `/verification` and validates `sp_code=1000`, amount and currency.
+- **Stripe:** creates hosted Checkout Sessions. Add the displayed `payment-webhook.php` URL in Stripe Dashboard and subscribe to `checkout.session.completed` and `checkout.session.async_payment_succeeded`. The webhook signature, environment, session ID, invoice, tenant, amount and currency are checked before marking an invoice paid.
+- A gateway is never marked paid based only on the browser redirect. Unknown/timeout states require reconciliation; do not ask the customer to pay twice until checked.
+- Checkout forms are available beside unpaid invoices. ShurjoPay checkout asks the customer for a phone number.
+
+## Security baseline
+
+- HTTPS is enforced by `.htaccess`; private storage/database/integration directories are denied at the web server.
+- App-level security headers and per-IP request throttles protect login and general HTTP routes. Raw visitor IPs are not stored in the security log; HMAC hashes are stored instead.
+- This is not a full VPN detector. Reliable VPN/proxy classification requires a maintained IP-reputation service or Cloudflare WAF/Bot Management rules on the domain. Do not trust `X-Forwarded-For` from arbitrary clients.
+- Before public launch, add email verification, CAPTCHA/Turnstile, signup throttling, admin 2FA, and provider-specific webhook monitoring. Use Cloudflare proxy with SSL/TLS Full (strict), WAF managed rules and rate limiting.
+
 ## Important rollout limits
 
 - This is a staged SaaS implementation. Tenant-scoped workflows exist, but public signup currently has no email verification, CAPTCHA or abuse throttling. Keep registration behind access controls until those protections are added. Do not expose the service publicly until you have completed staging security tests, PHP lint, migration rehearsal, SMTP test, connector test and webhook test.
 - WHMCS API/DB sync needs validation against the exact WHMCS version, API permissions, database prefix and provider data. Sync is scheduled every 10 days; check the connector sync history after the first run. MySQL connector queries assume standard `tbl*` table names.
 - The generic SMS/WhatsApp provider request format may need an adapter for your provider.
 - Social planner remains manual publishing; Meta/LinkedIn direct publishing is not included.
-- Payment gateway integration and automated credit purchase are pending.
+- Payment checkout and callback adapters are implemented in this feature branch, but no provider sandbox/live transaction has yet been executed. Merchant credentials and webhook configuration must be entered and tested by the account owner. Automatic prepaid credit top-up is not yet connected to the payment callback.
 - Do not send marketing to unknown/unsubscribed contacts or purchased/scraped lists.
 
 ## Donation
