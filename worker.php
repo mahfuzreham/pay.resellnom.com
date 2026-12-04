@@ -30,12 +30,12 @@ function add_tracking_links(string $body,array $recipient,int $campaignId,int $t
  return preg_replace_callback('/\{\{track:(https:\/\/[^}\s]+)\}\}/i',function($m)use($db,$recipient,$campaignId,$tenant){
   $token=bin2hex(random_bytes(32));$q=$db->prepare('INSERT INTO campaign_tracking_clicks(tenant_id,campaign_id,recipient_id,contact_id,tracking_token,destination_url,clicked_at) VALUES(?,?,?,?,?,?,NOW())');
   $q->execute([$tenant,$campaignId,$recipient['recipient_id'],$recipient['contact_id'],$token,$m[1]]);
-  $base=rtrim(get_setting('site_url',app_url()),'/');return $base.'/track.php?t='.$token;
+  $base=rtrim(get_setting('site_url'),'/');if(!$base)throw new Exception('Set the public HostMarketer URL in SaaS Settings before using tracked links.');return $base.'/track.php?t='.$token;
  },$body);
 }
 foreach($rows as $r){try{
  $message=add_tracking_links($r['body'],$r,$campaignId,$tenant);
- if($channel==='email'){$GLOBALS['active_unsub']=$r['unsubscribe_token'];$base=rtrim(get_setting('site_url',app_url()),'/');if(!$base)throw new Exception('Set the public HostMarketer URL first.');$url=$base.'/unsubscribe.php?t='.urlencode($r['unsubscribe_token']);$message=str_replace(['{{name}}','{{email}}'],[e($r['first_name']),e($r['email'])],$message).'<hr><p style="font-size:12px">You received this email because you subscribed to updates. <a href="'.e($url).'">Unsubscribe</a>.</p>';smtp_send($r['email'],$r['first_name'],$r['subject'],$message);}
+ if($channel==='email'){$GLOBALS['active_unsub']=$r['unsubscribe_token'];$base=rtrim(get_setting('site_url'),'/');if(!$base)throw new Exception('Set the public HostMarketer URL in SaaS Settings first.');$url=$base.'/unsubscribe.php?t='.urlencode($r['unsubscribe_token']);$message=str_replace(['{{name}}','{{email}}'],[e($r['first_name']),e($r['email'])],$message).'<hr><p style="font-size:12px">You received this email because you subscribed to updates. <a href="'.e($url).'">Unsubscribe</a>.</p>';smtp_send($r['email'],$r['first_name'],$r['subject'],$message);}
  else{$to=trim($r['phone']);if(!$to)throw new Exception('Contact has no phone number.');$message=str_replace(['{{name}}','{{email}}'],[$r['first_name'],$r['email']],strip_tags($message));api_send_message($channel,$to,$message);}
  $db->prepare("UPDATE campaign_recipients SET status='sent',sent_at=NOW() WHERE id=? AND tenant_id=?")->execute([$r['recipient_id'],$tenant]);
  $usage=$db->prepare("INSERT IGNORE INTO tenant_usage_ledger(tenant_id,event_type,quantity,unit,reference_type,reference_id,idempotency_key) VALUES(?, ?,1,?,?,?,?)");
