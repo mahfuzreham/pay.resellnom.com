@@ -27,7 +27,7 @@ function smtp_send($to,$name,$subject,$html){
   if($secure==='tls'){$cmd('STARTTLS');if(!stream_socket_enable_crypto($fp,true,STREAM_CRYPTO_METHOD_TLS_CLIENT))throw new Exception('SMTP STARTTLS failed');$cmd('EHLO '.($_SERVER['HTTP_HOST']??'localhost'));}
   if($user!==''){$cmd('AUTH LOGIN');$cmd(base64_encode($user));$cmd(base64_encode($pass));}
   $cmd('MAIL FROM:<'.$from.'>');$cmd('RCPT TO:<'.$to.'>');$cmd('DATA');
-  $boundary='b'.bin2hex(random_bytes(8));$unsub=app_url().'/unsubscribe.php?t='.rawurlencode($GLOBALS['active_unsub']??'');
+  $base=rtrim(get_setting('site_url',app_url()),'/');$unsub=$base.'/unsubscribe.php?t='.rawurlencode($GLOBALS['active_unsub']??'');
   $headers="From: ".mb_encode_mimeheader($fromName)." <$from>\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\n";
   $headers.="List-Unsubscribe: <$unsub>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n";
   $body=preg_replace('/(?m)^\./','..',$html);
