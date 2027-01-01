@@ -1,0 +1,11 @@
+<?php
+declare(strict_types=1);
+final class BkashTokenized {
+ private string $base; private array $c; private ?string $token=null;
+ public function __construct(array $credentials,string $mode){$this->c=$credentials;$this->base=$mode==='live'?'https://tokenized.pay.bka.sh/v1.2.0-beta':'https://tokenized.sandbox.bka.sh/v1.2.0-beta';}
+ private function request(string $path,array $payload=[],bool $auth=false):array{$h=['Content-Type: application/json','Accept: application/json','username: '.$this->c['username'],'password: '.$this->c['password'],'x-app-key: '.$this->c['app_key']];if($auth&&$this->token)$h[]='authorization: '.$this->token;$ch=curl_init($this->base.$path);curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_POST=>true,CURLOPT_HTTPHEADER=>$h,CURLOPT_USERPWD=>$this->c['app_key'].':'.$this->c['app_secret'],CURLOPT_POSTFIELDS=>json_encode($payload),CURLOPT_TIMEOUT=>25,CURLOPT_CONNECTTIMEOUT=>10]);$raw=curl_exec($ch);$code=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);$err=curl_error($ch);curl_close($ch);if($raw===false)throw new RuntimeException('Gateway connection failed: '.$err);$data=json_decode($raw,true);if(!is_array($data)||$code<200||$code>=300)throw new RuntimeException('Gateway API error (HTTP '.$code.'): '.substr((string)$raw,0,500));return $data;}
+ public function grant():void{$r=$this->request('/checkout/token/grant',['app_key'=>$this->c['app_key'],'app_secret'=>$this->c['app_secret'],'grant_type'=>'client_credentials']);$this->token=$r['id_token']??$r['idToken']??null;if(!$this->token)throw new RuntimeException('Gateway did not return an ID token');}
+ public function create(string $amount,string $invoice,string $callback,string $currency):array{if(!$this->token)$this->grant();return $this->request('/checkout/create',['mode'=>'0011','payerReference'=>$invoice,'callbackURL'=>$callback,'amount'=>$amount,'currency'=>$currency,'intent'=>'sale','merchantInvoiceNumber'=>$invoice],true);}
+ public function execute(string $paymentId):array{if(!$this->token)$this->grant();return $this->request('/checkout/execute',['paymentID'=>$paymentId],true);}
+ public function query(string $paymentId):array{if(!$this->token)$this->grant();return $this->request('/checkout/payment/status',['paymentID'=>$paymentId],true);}
+}
