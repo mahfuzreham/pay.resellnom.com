@@ -2,6 +2,8 @@
 declare(strict_types=1);
 session_start();
 $env=__DIR__.'/.env';if(is_file($env))foreach(file($env,FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES) as $l){if(str_starts_with(trim($l),'#')||!str_contains($l,'='))continue;[$k,$v]=explode('=',$l,2);$_ENV[trim($k)]=trim(trim($v),"'\"");}
+if(extension_loaded('curl')&&class_exists('ZipArchive')){require_once __DIR__.'/app/Updater.php';try{PayBridgeUpdater::autoCheck();}catch(Throwable $updateError){error_log('PayBridge update check: '.$updateError->getMessage());}}
+
 function db():PDO{static $p;if(!$p)$p=new PDO('mysql:host='.($_ENV['DB_HOST']??'127.0.0.1').';dbname='.($_ENV['DB_NAME']??'paybridge').';charset=utf8mb4',$_ENV['DB_USER']??'',$_ENV['DB_PASS']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);return $p;}
 function e($v):string{return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');}
 function csrf():string{return $_SESSION['csrf']??=bin2hex(random_bytes(32));}

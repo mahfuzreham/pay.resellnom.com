@@ -15,8 +15,11 @@ final class PayBridgeUpdater {
   curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_USERAGENT=>'PayBridge-AutoUpdater',CURLOPT_HTTPHEADER=>['Accept: application/vnd.github+json'],CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2]);
   $body=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
   if($body===false||$status!==200)return;$json=json_decode($body,true);$remote=$json['sha']??'';if(!is_string($remote)||!preg_match('/^[a-f0-9]{40}$/',$remote))return;
-  $local=(string)($saved['commit']??'');file_put_contents($state,json_encode(['checked_at'=>$now,'commit'=>$remote]),LOCK_EX);
-  if($local!==''&&!hash_equals($local,$remote)){try{self::update();file_put_contents($state,json_encode(['checked_at'=>time(),'commit'=>$remote]),LOCK_EX);}catch(Throwable $e){error_log('PayBridge auto-update failed: '.$e->getMessage());}}
+  $local=(string)($saved['commit']??'');
+  if($local===''){file_put_contents($state,json_encode(['checked_at'=>$now,'commit'=>$remote]),LOCK_EX);return;}
+  if(hash_equals($local,$remote)){file_put_contents($state,json_encode(['checked_at'=>$now,'commit'=>$remote]),LOCK_EX);return;}
+  try{self::update();file_put_contents($state,json_encode(['checked_at'=>time(),'commit'=>$remote]),LOCK_EX);}
+  catch(Throwable $e){file_put_contents($state,json_encode(['checked_at'=>$now-240,'commit'=>$local]),LOCK_EX);error_log('PayBridge auto-update failed: '.$e->getMessage());}
  }
  public static function update():array {
   if(!extension_loaded('curl')||!class_exists('ZipArchive'))throw new RuntimeException('PHP cURL and ZIP extensions are required for automatic updates.');
