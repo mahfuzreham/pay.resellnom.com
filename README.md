@@ -41,3 +41,15 @@ The adapter uses tokenized sandbox/live base URLs and the grant/create/execute p
 - Subscription billing and enforced paid white-label entitlement.
 
 Do not accept live payments until the exact merchant API contract is validated with bKash and end-to-end tests pass. This starter is not PCI-certified.
+
+
+## Dashboard additions (v0.3)
+- Super Admin: use the Tenants page to create a tenant, choose a plan, and provision its first owner account. The generated temporary password is shown once after creation; deliver it securely and ask the owner to change it.
+- Tenant owner/admin: use API keys to create a key or revoke an existing key. Plaintext is shown once; only its SHA-256 hash is stored.
+- Payment return page: callback redirects to a result page. Payment is marked paid only after server-side gateway verification.
+
+## Important deployment notes
+- Deploy the complete repository, not only app.php.
+- Ensure .env cannot be downloaded publicly. Deny access to dotfiles.
+- For an existing installation, back up the database and apply only required schema changes; do not re-import the full schema over existing tables.
+- The Super Admin account must have role super_admin and NULL tenant_id. Tenant users must have their correct tenant_id.
