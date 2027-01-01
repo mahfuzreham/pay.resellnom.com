@@ -69,3 +69,28 @@ Custom-domain TXT verification does not provision DNS routing or SSL certificate
 
 ### Migration
 For existing installations, back up the database and run database/migrations/2027_01_01_platform_foundation.sql once. Do not import the full schema again. The migration is not idempotent; do not run it twice.
+
+
+## One-click cPanel installer
+
+1. Upload the complete repository ZIP to your domain's document root (for example, `public_html`) and extract it.
+2. Create an empty MySQL database and database user in cPanel, then assign the user all privileges. This is the only hosting-panel prerequisite.
+3. Open `https://your-domain.example/installer.php`.
+4. The installer checks PHP version/extensions, imports the base schema, generates the 256-bit APP_KEY, writes the production `.env`, and creates the first Super Admin account.
+5. Sign in at `/?p=login`. The installer locks itself once `.env` or `storage/install.lock` exists.
+
+Required PHP extensions checked by the installer: cURL, JSON, mbstring, OpenSSL, PDO, PDO MySQL, ZIP and Fileinfo. Use PHP 8.2+ (8.3 recommended). The web server must be allowed to write `.env` and `storage/` during installation. Keep the database credentials private. Do not delete `storage/install.lock`.
+
+## GitHub automatic updates
+
+The installer configures `GITHUB_REPO=mahfuzreham/pay.resellnom.com` and `GITHUB_BRANCH=main`. On normal web requests, PayBridge checks the GitHub main branch at most once every five minutes. When a new commit is detected, it downloads the public GitHub branch archive over verified HTTPS and atomically replaces tracked application files. The next request runs the updated code.
+
+- Super Admin can also open `/?p=updates` and click **Update now**.
+- `.env`, `installer.php`, `storage/` and `vendor/` are preserved during updates.
+- PHP cURL and ZIP extensions are required for the updater.
+- The host must permit outbound HTTPS requests to api.github.com and codeload.github.com.
+- Automatic updates do not run from CLI/cron; the site needs a normal web request to trigger the check.
+- Keep a hosting/database backup before major updates. This updater replaces files but does not automatically run SQL migrations. Apply any release-specific migration before enabling code that depends on it.
+- The repository must be public for unauthenticated archive downloads. Do not store secrets in the repository.
+
+This update mechanism is intended for this app's public main branch. For production-grade deployments, test each release on staging first.
