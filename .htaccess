@@ -1,4 +1,15 @@
 Options -Indexes
-<FilesMatch "^\.env$">
+DirectoryIndex app.php
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule (^|/)\.git(/|$) - [F,L]
+</IfModule>
+<FilesMatch "(^\.env|\.sql$|\.md$|\.log$|\.ini$|\.bak$|\.dist$|composer\.(json|lock)$)">
 Require all denied
 </FilesMatch>
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
