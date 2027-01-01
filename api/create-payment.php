@@ -2,7 +2,7 @@
 require dirname(__DIR__).'/app/bootstrap.php';
 if($_SERVER['REQUEST_METHOD']!=='POST')json_response(['error'=>'POST required'],405);
 $key=bearer();if(strlen($key)<40)json_response(['error'=>'Valid API key required'],401);
-$q=db()->prepare('SELECT k.id,k.tenant_id FROM api_keys k JOIN tenants t ON t.id=k.tenant_id WHERE k.key_hash=? AND k.status='active' AND t.status='active'');$q->execute([hash('sha256',$key)]);$api=$q->fetch();if(!$api)json_response(['error'=>'Invalid API key'],401);
+$q=db()->prepare("SELECT k.id,k.tenant_id FROM api_keys k JOIN tenants t ON t.id=k.tenant_id WHERE k.key_hash=? AND k.status='active' AND t.status='active'");$q->execute([hash('sha256',$key)]);$api=$q->fetch();if(!$api)json_response(['error'=>'Invalid API key'],401);
 $in=json_decode(file_get_contents('php://input'),true);if(!is_array($in))json_response(['error'=>'JSON body required'],400);
 $amount=filter_var($in['amount']??null,FILTER_VALIDATE_FLOAT);$currency=strtoupper($in['currency']??'BDT');if(!$amount||$amount<=0||!preg_match('/^[A-Z]{3}$/',$currency))json_response(['error'=>'Valid amount and ISO currency required'],422);
 $ref='PB-'.strtoupper(bin2hex(random_bytes(6)));$q=db()->prepare("SELECT * FROM gateways WHERE tenant_id=? AND country_code=? AND currency=? AND provider='bkash_tokenized' AND is_enabled=1 ORDER BY id DESC LIMIT 1");$q->execute([(int)$api['tenant_id'],strtoupper($in['country']??'BD'),$currency]);$g=$q->fetch();if(!$g)json_response(['error'=>'No enabled matching gateway'],422);
