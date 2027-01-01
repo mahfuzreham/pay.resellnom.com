@@ -53,3 +53,19 @@ Do not accept live payments until the exact merchant API contract is validated w
 - Ensure .env cannot be downloaded publicly. Deny access to dotfiles.
 - For an existing installation, back up the database and apply only required schema changes; do not re-import the full schema over existing tables.
 - The Super Admin account must have role super_admin and NULL tenant_id. Tenant users must have their correct tenant_id.
+
+
+## Platform foundations (v0.4)
+
+- Added a one-time SQL migration for subscriptions, entitlement state, inbound webhook events, delivery queue storage, idempotency keys, refunds, reconciliation runs, audit logs, rate-limit buckets and MFA secret storage.
+- Added reusable TOTP verification, HMAC webhook signature verification, audit logging, rate-limit and idempotency helpers in app/PlatformSecurity.php.
+- Added a gateway capability registry for bKash Tokenized, Stripe, PayPal, Nagad and ShurjoPay.
+- Added an example inbound signed webhook endpoint at api/webhook.php.
+
+### Important: implementation status
+The migration and helper classes are foundations, not complete end-user features. The registry does not mean Stripe, PayPal, Nagad or ShurjoPay checkout adapters are implemented; only the existing bKash adapter is present. Subscription checkout/renewals, plan enforcement, outbound webhook worker, provider refunds/reconciliation, MFA UI and full route-level rate limiting remain to be integrated and tested.
+
+Custom-domain TXT verification does not provision DNS routing or SSL certificates. A configured edge/reverse proxy and managed TLS provider (or hosting-provider API) are required. See docs/production-readiness.md.
+
+### Migration
+For existing installations, back up the database and run database/migrations/2027_01_01_platform_foundation.sql once. Do not import the full schema again. The migration is not idempotent; do not run it twice.
