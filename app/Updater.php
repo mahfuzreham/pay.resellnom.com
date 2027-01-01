@@ -5,6 +5,19 @@ declare(strict_types=1);
  * Requires cURL and ZipArchive. Preserves .env, storage and installer lock.
  */
 final class PayBridgeUpdater {
+ public static function autoCheck():void {
+  if(PHP_SAPI==='cli'||!is_dir(__DIR__.'/../storage'))return;
+  $state=__DIR__.'/../storage/update-check.json';$now=time();$saved=is_file($state)?json_decode((string)file_get_contents($state),true):[];
+  if(is_array($saved)&&($now-(int)($saved['checked_at']??0))<300)return;
+  $repo=$_ENV['GITHUB_REPO']??'mahfuzreham/pay.resellnom.com';$branch=$_ENV['GITHUB_BRANCH']??'main';
+  if(!preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~',$repo)||!preg_match('/^[A-Za-z0-9_.-]+$/',$branch))return;
+  $ch=curl_init('https://api.github.com/repos/'.$repo.'/commits/'.rawurlencode($branch));
+  curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_USERAGENT=>'PayBridge-AutoUpdater',CURLOPT_HTTPHEADER=>['Accept: application/vnd.github+json'],CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2]);
+  $body=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
+  if($body===false||$status!==200)return;$json=json_decode($body,true);$remote=$json['sha']??'';if(!is_string($remote)||!preg_match('/^[a-f0-9]{40}$/',$remote))return;
+  $local=(string)($saved['commit']??'');file_put_contents($state,json_encode(['checked_at'=>$now,'commit'=>$remote]),LOCK_EX);
+  if($local!==''&&!hash_equals($local,$remote)){try{self::update();file_put_contents($state,json_encode(['checked_at'=>time(),'commit'=>$remote]),LOCK_EX);}catch(Throwable $e){error_log('PayBridge auto-update failed: '.$e->getMessage());}}
+ }
  public static function update():array {
   if(!extension_loaded('curl')||!class_exists('ZipArchive'))throw new RuntimeException('PHP cURL and ZIP extensions are required for automatic updates.');
   $repo=$_ENV['GITHUB_REPO']??'mahfuzreham/pay.resellnom.com';$branch=$_ENV['GITHUB_BRANCH']??'main';
